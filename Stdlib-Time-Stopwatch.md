@@ -1,6 +1,6 @@
 # `Std.Time.Stopwatch`
 
-[Standard library index](Stdlib) · [Shared contracts and implementation decisions](Stdlib-Design) · [Language status](Status)
+[Standard library index](Stdlib) · [Standard library specification](Stdlib-Design) · [Language status](Status)
 
 Import this module as `Std.Time.Stopwatch`. Its [source](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra) defines the shipped declarations. The [declaration reference](#exported-declarations) lists its exported members and links each declaration to its source.
 
@@ -8,7 +8,7 @@ Import this module as `Std.Time.Stopwatch`. Its [source](https://github.com/Kayy
 
 - [Exported declarations for `Std.Time.Stopwatch`](#exported-declarations)
 - [Failure, equality, ordering, iteration, and resource contracts](Stdlib-Design#5-core-contracts)
-- [Implementation decisions and verification limits](Stdlib-Design#18-implementation-decisions)
+- [Behavior details and verification limits](Stdlib-Design#18-behavior-details)
 
 ## Exported declarations
 
@@ -17,28 +17,31 @@ These declarations are extracted from the module source. Notes reproduce adjacen
 <!-- BEGIN SOURCE API -->
 The following public declarations are taken from the module source; each links to its definition. Notes reproduce adjacent source comments where present. Inherited members are documented on their declaring types. Consult the contracts and source for behavior, preconditions, and failures that are not stated here.
 
-- **Stopwatch** · [`export let Stopwatch = class`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L9)
-- **Stopwatch.Stopwatch** · [`export let init = func(time_source: Clock)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L15)
-- **Stopwatch.Stopwatch** · [`export let is_running = func -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L19)
-- **Stopwatch.Stopwatch** · [`export let start = func -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L24)
+- **Stopwatch** · [`export let Stopwatch = class`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L13)
+  A clock-backed accumulator for one or more elapsed intervals. Tagged `#NotThreadSafe`.
+- **Stopwatch.Stopwatch** · [`export let is_running: bool = false { get }`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L18)
+  Whether the stopwatch is currently measuring an interval. Only start, stop, and reset change it.
+- **Stopwatch.Stopwatch** · [`export let init = func(time_source: Clock)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L27)
+  Creates a stopped stopwatch using the supplied clock.
+- **Stopwatch.Stopwatch** · [`export let start = func -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L33)
   Starts measuring. Traps with "invalid state: stopwatch is running" when it already is; a failed clock read is returned and leaves it stopped.
-- **Stopwatch.Stopwatch** · [`export let stop = func -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L43)
+- **Stopwatch.Stopwatch** · [`export let stop = func -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L51)
   Stops measuring and keeps the time so far. Traps with "invalid state: stopwatch is stopped" when it is not running; a failed clock read is returned and leaves it running.
-- **Stopwatch.Stopwatch** · [`export let reset = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L60)
+- **Stopwatch.Stopwatch** · [`export let reset = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L68)
   Stops and clears the measured time.
-- **Stopwatch.Stopwatch** · [`export let elapsed = func -> result.Result<Duration>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L67)
-  The time measured so far, including the current run. A stopped stopwatch does not read the clock.
-- **Stopwatch** · [`export let create = func(time_source: Clock) -> Stopwatch`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L79)
-  A stopped stopwatch over `time_source`.
+- **Stopwatch.Stopwatch** · [`export let elapsed = func -> result.Result<Duration>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L76)
+  The time measured so far, including the current run. A stopped stopwatch does not read the clock. Tagged `#NoDiscard`.
+- **Stopwatch** · [`export let create = func(time_source: Clock) -> Stopwatch`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/time/stopwatch.nra#L89)
+  A stopped stopwatch over `time_source`. Tagged `#Pure`, `#ThreadSafe`.
 <!-- END SOURCE API -->
 
 ## Detailed contracts
 
-The following sections preserve the relevant descriptions and later implementation decisions from the standard-library design. Later implementation decisions qualify earlier plan text. The source and current [language status](Status) identify shipped behavior.
+The following sections are taken from the [standard library specification](Stdlib-Design) and the module's source comments. The source and the [language status](Status) identify shipped behavior.
 
 ### 12.1 `Std.Time`
 
-The value types are immutable classes with `compare_to`, `equals`, `hash_code`, and `to_string`. They can be written today: their arithmetic is checked integer arithmetic and their text is digits and punctuation joined by concatenation. Each `parse` needs T1.
+The value types are immutable classes with `compare_to`, `equals`, `hash_code`, and `to_string`. Their arithmetic is checked integer arithmetic and their text is digits and punctuation joined by concatenation. Each `parse` needs T1.
 
 **`Duration`** is a signed count of nanoseconds in one `int64` (about ±292 years).
 
@@ -48,23 +51,25 @@ The value types are immutable classes with `compare_to`, `equals`, `hash_code`, 
 
 **`Instant`** is a point on the UTC time line: `int64` seconds since 1970-01-01T00:00:00Z and an `int` nanosecond adjustment from 0 through 999,999,999. Leap seconds are ignored, as in POSIX time.
 
-- Module functions `of_epoch_seconds(seconds, nanos)`, `of_epoch_millis`, the constant `Epoch`, and `parse`. Members `plus(Duration)`, `minus(Duration)`, `duration_since(other) → Duration`, `epoch_seconds()`, `nanos()`, `to_epoch_millis()`, `to_local(offset: ZoneOffset) → LocalDateTime`.
+- Module functions `of_epoch_seconds(seconds, nanos)`, `of_epoch_millis`, the constant `Epoch`, and `parse`. The read-only fields `epoch_seconds` and `nanos`, and the members `plus(Duration)`, `minus(Duration)`, `duration_since(other) → Duration`, `to_epoch_millis()`, `to_local(offset: ZoneOffset) → LocalDateTime`.
 - `to_string` is `YYYY-MM-DDTHH:MM:SS` with a fraction of 3, 6, or 9 digits when the nanoseconds are not zero (the shortest of those that is exact), then `Z`. `parse` accepts that form and a numeric offset in place of `Z`.
 
 **`Clock`** is an interface with `now() → Result<Instant>`, `monotonic() → Result<Duration>` (elapsed time from an arbitrary fixed origin, never decreasing), and `sleep(duration) → Result<Unit>`.
 
 - `SystemClock` uses the clock host services (P2) and fails with `CapabilityDenied` when they are not allowed.
 - `FixedClock` holds an instant set at construction; `set(instant)` and `advance(duration)` change it; `sleep` advances it and returns at once; it never fails. Library code that needs time takes a `Clock`, so tests pass a `FixedClock`.
-- `Stopwatch` takes a `Clock` and offers `start`, `stop`, `reset`, and `elapsed() → Result<Duration>`.
+- `Stopwatch` takes a `Clock` and offers `start`, `stop`, `reset`, `elapsed() → Result<Duration>`, and the read-only field `is_running`.
 
 **Calendar types** use the proleptic Gregorian calendar.
 
-- `LocalDate` stores `year` (-999,999 through 999,999), `month` (1 through 12), and `day`. The module function `of(year, month, day)` traps for an invalid date. `try_of(year, month, day) → LocalDate` returns `nil` for invalid components. Conversion to and from a day count since 1970-01-01 (`to_epoch_day`, `of_epoch_day`) uses the 400-year cycle of 146,097 days. Shift the year so that it starts in March, split it into the cycle and the year within the cycle, and compute the day of the cycle using floor division so that negative years work. Members include `plus_days`, `plus_months`, `plus_years`, `days_until(other) → int64`, `day_of_week() → DayOfWeek`, `day_of_year()`, `is_leap_year()`, and `length_of_month()`. Month and year changes clamp the day to the end of the target month. `DayOfWeek` runs from `Monday` through `Sunday`, with epoch day 0 on Thursday. Text uses `YYYY-MM-DD`. Years outside 0000 through 9999 have a sign and at least four digits.
-- `LocalTime`: `hour`, `minute`, `second`, `nano`, stored as nanoseconds of the day. `plus(Duration)` wraps around midnight. Text form `HH:MM:SS` with the same fraction rule as `Instant`.
-- `LocalDateTime`: a `LocalDate` and a `LocalTime`. `plus(Duration)` carries into the date. `at_offset(offset) → Instant`. Text form: the date, `T`, the time.
-- `ZoneOffset`: total seconds from -64,800 through 64,800. The constant `Utc`, `of_hours_minutes`, text form `Z` or `±HH:MM`.
+- `LocalDate` stores `year` (-999,999 through 999,999), `month` (1 through 12), and `day`, read-only fields. The module function `of(year, month, day)` traps for an invalid date. `try_of(year, month, day) → LocalDate` returns `nil` for invalid components. Conversion to and from a day count since 1970-01-01 (`to_epoch_day`, `of_epoch_day`) uses the 400-year cycle of 146,097 days. Shift the year so that it starts in March, split it into the cycle and the year within the cycle, and compute the day of the cycle using floor division so that negative years work. Members include `plus_days`, `plus_months`, `plus_years`, `days_until(other) → int64`, `day_of_week() → DayOfWeek`, `day_of_year()`, `is_leap_year()`, and `length_of_month()`. Month and year changes clamp the day to the end of the target month. `DayOfWeek` runs from `Monday` through `Sunday`, with epoch day 0 on Thursday. Text uses `YYYY-MM-DD`. Years outside 0000 through 9999 have a sign and at least four digits.
+- `LocalTime`: `hour()`, `minute()`, `second()`, `nano()`, computed from the nanoseconds of the day that it stores (`to_nano_of_day()`). `plus(Duration)` wraps around midnight. Text form `HH:MM:SS` with the same fraction rule as `Instant`.
+- `LocalDateTime`: a `LocalDate` and a `LocalTime`, the read-only fields `date` and `time`. `plus(Duration)` carries into the date. `at_offset(offset) → Instant`. Text form: the date, `T`, the time.
+- `ZoneOffset`: total seconds from -64,800 through 64,800, the read-only field `total_seconds`. The constant `Utc`, `of_hours_minutes`, text form `Z` or `±HH:MM`.
 
-**Decision:** there is no time zone database, no named zones, and no daylight-saving rules in the first version. Conversions between instants and local times take an explicit `ZoneOffset`. The ISO forms above are the only text forms.
+A read-only field is an exported `last` field (an `is_running` with a get-only [accessor](Types#accessors)): code outside the class reads it as `date.year` and cannot assign it. The value classes are `#Final`, and `#NoDiscard`, so a call whose result is dropped, such as `instant.plus(span);`, warns ([Tags](Tags)).
+
+There is no time zone database, no named zones, and no daylight-saving rules. Conversions between instants and local times take an explicit `ZoneOffset`. The ISO forms above are the only text forms.
 
 ### 18.5 Time, randomness, and logging
 
@@ -76,3 +81,7 @@ The value types are immutable classes with `compare_to`, `equals`, `hash_code`, 
 - **Random.** `seeded` and `from_entropy` are the only constructors; `from_entropy` fails with `InvalidData` when the host returns other than 8 bytes. **Uuid** stores two big-endian `uint64` halves and has `to_bytes`.
 - **Trap details.** `invalid date`, `date out of range`, `invalid time`, `invalid zone offset`, `day of week`, `negative duration`, `bound must be positive`, `low must be below high`, and `negative count` after `invalid argument: `; `stopwatch is running` and `stopwatch is stopped` after `invalid state: `.
 - **Logger.** `is_enabled(Off)` is false.
+
+### Task safety
+
+A function that a spawned task calls must be task-safe ([Concurrency, section 5.2](https://github.com/Kayyo321/neura/blob/main/docs/lang/Concurrency.md#52-task-safe-calls)). Every member is task-safe. A `Stopwatch` is an object, so a task creates its own. [Task safety of the library](StandardLibrary#task-safety) lists every exception, and `neura check --task-safety` reports the answer for any function.

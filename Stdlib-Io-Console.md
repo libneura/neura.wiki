@@ -1,6 +1,6 @@
 # `Std.Io.Console`
 
-[Standard library index](Stdlib) · [Shared contracts and implementation decisions](Stdlib-Design) · [Language status](Status)
+[Standard library index](Stdlib) · [Standard library specification](Stdlib-Design) · [Language status](Status)
 
 Import this module as `Std.Io.Console`. Its [source](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra) defines the shipped declarations. The [declaration reference](#exported-declarations) lists its exported members and links each declaration to its source.
 
@@ -8,7 +8,7 @@ Import this module as `Std.Io.Console`. Its [source](https://github.com/Kayyo321
 
 - [Exported declarations for `Std.Io.Console`](#exported-declarations)
 - [Failure, equality, ordering, iteration, and resource contracts](Stdlib-Design#5-core-contracts)
-- [Implementation decisions and verification limits](Stdlib-Design#18-implementation-decisions)
+- [Behavior details and verification limits](Stdlib-Design#18-behavior-details)
 - [Console and string formatting grammar](StandardLibrary#console-formatting)
 
 ## Exported declarations
@@ -18,38 +18,53 @@ These declarations are extracted from the module source. Notes reproduce adjacen
 <!-- BEGIN SOURCE API -->
 The following public declarations are taken from the module source; each links to its definition. Notes reproduce adjacent source comments where present. Inherited members are documented on their declaring types. Consult the contracts and source for behavior, preconditions, and failures that are not stated here.
 
-- **Console** · [`export let try_vformat = func(pattern: string, args: Argument[]) -> result.Result<string>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L29)
-  Explicit argument arrays support forwarding and runtime-built packs.
-- **Console** · [`export let vformat = func(pattern: string, args: Argument[]) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L32)
-- **Console** · [`export let try_format = func(pattern: string, args: ...) -> result.Result<string>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L35)
-- **Console** · [`export let format = func(pattern: string, args: ...) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L38)
-- **Console** · [`export let Formatter = class`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L40)
-- **Console.Formatter** · [`export static let format = func(pattern: string, args: ...) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L41)
-- **Console** · [`export let print_line = func(s: string)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L46)
-  Writes the text and one LF. A failed write traps with "console write failed".
-- **Console** · [`export let try_print_line = func(s: string) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L57)
-  The same write, returning its failure. The service's error code 1 maps to Other.
-- **Console** · [`export let print = func(pattern: string, args: ...)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L63)
-  Formatted output to stdout and stderr, with or without a final LF.
-- **Console** · [`export let try_print = func(pattern: string, args: ...) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L66)
-- **Console** · [`export let println = func(pattern: string, args: ...)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L69)
-- **Console** · [`export let try_println = func(pattern: string, args: ...) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L72)
-- **Console** · [`export let eprint = func(pattern: string, args: ...)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L75)
-- **Console** · [`export let try_eprint = func(pattern: string, args: ...) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L78)
-- **Console** · [`export let eprintln = func(pattern: string, args: ...)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L81)
-- **Console** · [`export let try_eprintln = func(pattern: string, args: ...) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L84)
-- **Console** · [`export let write = func(s: string)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L87)
-- **Console** · [`export let try_write = func(s: string) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L89)
-- **Console** · [`export let error_line = func(s: string)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L101)
+- **Console** · [`export let try_vformat = func(pattern: string, args: Argument[]) -> result.Result<string>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L47)
+  Explicit argument arrays support forwarding and runtime-built packs. Tagged `#NoDiscard`.
+- **Console** · [`export let vformat = func(pattern: string, args: Argument[]) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L51)
+  Formats a prebuilt argument array into text. Invalid formats trap.
+- **Console** · [`export let try_format = func(pattern: string, args: ...) -> result.Result<string>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L56)
+  Formats variadic arguments into text or returns a parse error. Tagged `#NoDiscard`.
+- **Console** · [`export let format = func(pattern: string, args: ...) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L60)
+  Formats variadic arguments into text. Invalid formats trap.
+- **Console** · [`export let Formatter = class`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L64)
+  Exposes text formatting through a static method. Tagged `#Final`.
+- **Console.Formatter** · [`export static let format = func(pattern: string, args: ...) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L66)
+  Formats variadic arguments into text with the console grammar. Invalid formats trap.
+- **Console** · [`export let print_line = func(s: string)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L71)
+  Writes the text and one LF. A failed write traps with "console write failed". Tagged `#ThreadSafe`.
+- **Console** · [`export let try_print_line = func(s: string) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L82)
+  The same write, returning its failure. The service's error code 1 maps to Other. Tagged `#NoDiscard`.
+- **Console** · [`export let print = func(pattern: string, args: ...)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L89)
+  Formatted output to stdout and stderr, with or without a final LF. Formats the arguments and writes to stdout. A formatting or write error traps.
+- **Console** · [`export let try_print = func(pattern: string, args: ...) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L94)
+  Formats the arguments and writes to stdout, returning a formatting or write error. Tagged `#NoDiscard`.
+- **Console** · [`export let println = func(pattern: string, args: ...)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L98)
+  Formats the arguments and writes to stdout with one LF. Errors trap.
+- **Console** · [`export let try_println = func(pattern: string, args: ...) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L103)
+  Formats the arguments and writes to stdout with one LF, returning any error. Tagged `#NoDiscard`.
+- **Console** · [`export let eprint = func(pattern: string, args: ...)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L107)
+  Formats the arguments and writes to stderr. Errors trap.
+- **Console** · [`export let try_eprint = func(pattern: string, args: ...) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L112)
+  Formats the arguments and writes to stderr, returning any error. Tagged `#NoDiscard`.
+- **Console** · [`export let eprintln = func(pattern: string, args: ...)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L116)
+  Formats the arguments and writes to stderr with one LF. Errors trap.
+- **Console** · [`export let try_eprintln = func(pattern: string, args: ...) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L121)
+  Formats the arguments and writes to stderr with one LF, returning any error. Tagged `#NoDiscard`.
+- **Console** · [`export let write = func(s: string)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L125)
+  Writes raw text to stdout without interpreting format fields or adding a newline.
+- **Console** · [`export let try_write = func(s: string) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L129)
+  Writes raw UTF-8 bytes to stdout and returns any write error. Tagged `#NoDiscard`.
+- **Console** · [`export let error_line = func(s: string)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L142)
   Writes the text and one LF to the error stream. A failed write traps with "console write failed".
-- **Console** · [`export let try_error_line = func(s: string) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L103)
-- **Console** · [`export let read_line = func -> result.Result<Optional<string>>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L109)
-  The next line of input without its LF or a CR before it; None at the end of input. A final line without an LF is returned. Invalid UTF-8 fails with InvalidData and consumes the line.
-- **Console** · [`export let output = func -> func(uint8[list]) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L144)
-  The output stream as a byte sink.
-- **Console** · [`export let error = func -> func(uint8[list]) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L148)
-  The error stream as a byte sink.
-- **Console** · [`export let input = func -> func(int) -> result.Result<uint8[list]>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L153)
+- **Console** · [`export let try_error_line = func(s: string) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L146)
+  Writes raw text and one LF to stderr, returning any write error. Tagged `#NoDiscard`.
+- **Console** · [`export let read_line = func -> result.Result<Optional<string>>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L153)
+  The next line of input without its LF or a CR before it; None at the end of input. A final line without an LF is returned. Invalid UTF-8 fails with InvalidData and consumes the line. Tagged `#NoDiscard`.
+- **Console** · [`export let output = func -> func(uint8[list]) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L189)
+  The output stream as a byte sink. Tagged `#Pure`, `#ThreadSafe`.
+- **Console** · [`export let error = func -> func(uint8[list]) -> result.Result<Unit>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L194)
+  The error stream as a byte sink. Tagged `#Pure`, `#ThreadSafe`.
+- **Console** · [`export let input = func -> func(int) -> result.Result<uint8[list]>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/io/console.nra#L198)
   Console input as a byte source. It first returns input that read_line read ahead.
 <!-- END SOURCE API -->
 
@@ -82,7 +97,7 @@ Format strings are checked at runtime and may come from any string expression. I
 
 ## Detailed contracts
 
-The following sections preserve the relevant descriptions and later implementation decisions from the standard-library design. Later implementation decisions qualify earlier plan text. The source and current [language status](Status) identify shipped behavior.
+The following sections are taken from the [standard library specification](Stdlib-Design) and the module's source comments. The source and the [language status](Status) identify shipped behavior.
 
 ### 5.1 Failure model
 
@@ -90,7 +105,7 @@ There are two kinds of failure and they never mix.
 
 **Returned errors.** A function whose failure depends on input text, input bytes, or the outside world returns `Result<T>` ([section 6.2](Stdlib-Design#62-resultt)). The caller reads it with `match`. There is no propagation shorthand and no exception; passing an error up is an explicit `match` arm that returns it.
 
-**Traps.** A function whose precondition is violated ends the run. The run stops at once with process status 70; no library or user code runs afterwards; nothing can observe or recover it ([Errors](https://github.com/Kayyo321/neura/wiki/Errors)). The module `Failure` in `Std.Core` has one function:
+**Traps.** A function whose precondition is violated ends the run. The run stops at once with the process status of the trap's class, 134 (`Abort`) for a message trap; no library or user code runs afterwards; nothing can observe or recover it ([Errors](Errors)). The module `Failure` in `Std.Core` has one function:
 
 | Member | Behavior |
 | --- | --- |
@@ -107,13 +122,13 @@ Library trap conditions and their messages. The message text is part of the cont
 | An assertion failed | The assertion's message | `Std.Test` |
 | A host write that has no error result failed | `console write failed` | `Console.print_line` |
 
-**Decision: the library does not re-check what the language already checks.** An index outside a built-in list, an overflow, a zero divisor, a shift count out of range, and an out-of-range conversion trap in the language with their own reasons (1 and 2) and locations. A library member that would fail the same way lets the built-in operation trap and documents that it does. `ArrayList.get` with a bad index is a bounds trap from the list read, not a library trap.
+**The library does not re-check what the language already checks.** An index outside a built-in list, an overflow, a zero divisor, a shift count out of range, and an out-of-range conversion trap in the language with their own reasons (1 and 2) and locations. A library member that would fail the same way lets the built-in operation trap and documents that it does. `ArrayList.get` with a bad index is a bounds trap from the list read, not a library trap.
 
-**What the absence of unwinding changes.** The first plan assumed panics that unwind, deferred actions, and recovery. None exists, and this plan asks for none.
+**What the absence of unwinding means.** The language has no panics that unwind, no deferred actions, and no recovery, and the library has none.
 
-| First plan's promise | Now |
+| Not provided | Instead |
 | --- | --- |
-| `Closeables.use` closes the resource even when the body panics | Removed. A body cannot fail and return; it either returns or the run ends. Callers call `close` on each return path. When a run ends, by return or by trap, the host releases every file and socket. |
+| `Closeables.use` closes the resource even when the body panics | Replaced by the scoped helpers of [section 5.5](Stdlib-Design#55-resources), which close the resource on every ordinary completion. A body cannot fail and return; it either returns or the run ends, and when a run ends, by return or by trap, the host releases every file and socket. |
 | "If the predicate of `remove_if` panics, the collection is left valid" | Removed. A trap inside a callback ends the run, so no state can be observed afterwards. No collection keeps recovery code. |
 | `Iterator.next` panics with `NoSuchElementError`; modification panics with `ConcurrentModificationError` | Both are traps with the messages above. The error classes for programmer mistakes are gone. |
 | `assert_panics` recovers a panic and returns its error | Removed. A test that expects a trap is a program with an expected-diagnostic file, run by the test harness as the existing trap tests under `tests/backend/traps` are ([section 17](Stdlib-Design#17-verification)). |
@@ -125,17 +140,17 @@ Library trap conditions and their messages. The message text is part of the cont
 
 | Member | Behavior | Also needs |
 | --- | --- | --- |
-| `print_line(s: string)` | Writes the text and one LF through `neura.console.write_line`. A failed write traps with `console write failed`, as `SysIo.println` does today. | F1 for the message |
+| `print_line(s: string)` | Writes the text and one LF through `neura.console.write_line`. A failed write traps with `console write failed`. | F1 for the message |
 | `try_print_line(s: string) → Result<Unit>` | The same write, returning the failure. | |
 | `write(s)`, `error_line(s)`, and their `try_` forms | Write raw text through `neura.console.write`, to output or to the error stream. | T1 (text to bytes) |
-| `format(pattern, args...)`, `vformat(pattern, args)`, and their `try_` forms | Render a [format string](https://github.com/Kayyo321/neura/wiki/StandardLibrary#console-formatting) to UTF-8 without calling a host service. | |
+| `format(pattern, args...)`, `vformat(pattern, args)`, and their `try_` forms | Render a [format string](StandardLibrary#console-formatting) to UTF-8 without calling a host service. | |
 | `print`, `println`, `eprint`, `eprintln`, and their `try_` forms | Format first and then write to output or to the error stream. The newline forms append one LF. | T1, P2 |
 | `read_line() → Result<Optional<string>>` | A line without its terminator; `None` at the end of input. | T1 |
 | `output() → ByteSink`, `error() → ByteSink`, `input() → ByteSource` | The console as streams. | |
 
-**Decision:** console output is unbuffered in the library. Each completed format is sent in program order through the existing raw write paths. The byte paths repeat partial writes until they finish or return an error.
+Console output is unbuffered in the library. Each completed format is sent in program order through the existing raw write paths. The byte paths repeat partial writes until they finish or return an error.
 
-**Streams are function values.** The first plan declared interfaces (`ByteReader`, `ByteWriter`, `TextReader`, `TextWriter`) so that a buffer could wrap any reader. Each of those is one operation with a concrete signature, which is what a native function value is, and a bound method supplies one from any object. No interface is needed and nothing here waits for G4.
+**Streams are function values.** A reader or writer is one operation with a concrete signature, which is what a native function value is, and a bound method supplies one from any object. The library declares no `ByteReader`, `ByteWriter`, `TextReader`, or `TextWriter` interface.
 
 | Shape | Type | Contract |
 | --- | --- | --- |
@@ -143,13 +158,13 @@ Library trap conditions and their messages. The message text is part of the cont
 | `ByteSink` | `(uint8[list]) → Result<Unit>` | Writes every byte, repeating partial host writes. Does not keep the list. |
 | `TextSink` | `(string) → Result<Unit>` | Writes the string. |
 
-The three names are this page's shorthand. A type overlay cannot name a function type today (probed), so library source spells each type out. Reading the method `read` of a `File` as a value binds the file and gives a `ByteSource`; a closure over anything else gives one too. The probe passed a bound method of a class to a function expecting a byte source and drained it, in both build modes. Closing is not part of a stream: the code that opened a resource closes it.
+The three names are this page's shorthand. A type overlay cannot name a function type, so library source spells each type out. Reading the method `read` of a `File` as a value binds the file and gives a `ByteSource`; a closure over anything else gives one too. Closing is not part of a stream: the code that opened a resource closes it.
 
 | Class | Behavior | Needs |
 | --- | --- | --- |
-| `ByteBuffer` | An in-memory accumulator over a built-in `uint8` list. `write` (a `ByteSink` when bound), `to_list()`, `size()`, `clear()`, and `reader()`, a `ByteSource` over a copy. Equality, hashing, and text use the current ordered bytes. A reader's position is independent of its buffer, and mutating a buffer used as a hash key invalidates that key's stored hash. | Today |
-| `BufferedReader` | Built from a `ByteSource`. Holds up to 8,192 bytes (configurable, at least 16). `read` is a `ByteSource`; `read_exact(count) → Result<uint8[list]>` fails with kind `UnexpectedEnd`; `read_all()`. | Today |
-| `BufferedWriter` | Built from a `ByteSink`. Collects up to 8,192 bytes and passes them on when full and on `flush() → Result<Unit>`. It does not close anything. | Today |
+| `ByteBuffer` | An in-memory accumulator over a built-in `uint8` list. `write` (a `ByteSink` when bound), `to_list()`, the read-only field `size`, `clear()`, and `reader()`, a `ByteSource` over a copy. Equality, hashing, and text use the current ordered bytes. A reader's position is independent of its buffer, and mutating a buffer used as a hash key invalidates that key's stored hash. | None |
+| `BufferedReader` | Built from a `ByteSource`. Holds up to 8,192 bytes (configurable, at least 16). `read` is a `ByteSource`; `read_exact(count) → Result<uint8[list]>` fails with kind `UnexpectedEnd`; `read_all()`. | None |
+| `BufferedWriter` | Built from a `ByteSink`. Collects up to 8,192 bytes and passes them on when full and on `flush() → Result<Unit>`; the read-only field `buffered` is the number of bytes waiting. It does not close anything. | None |
 | `Utf8Reader` | Built from a `ByteSource`. `read_scalar() → Result<Optional<uint32>>`, `read_line() → Result<Optional<string>>`, `read_to_end() → Result<string>`. Invalid UTF-8 fails with kind `InvalidData`. | T1 |
 | `Utf8Writer` | Built from a `ByteSink`. `write` is a `TextSink`; `write_line(s)` adds one LF. | T1 |
 
@@ -157,15 +172,15 @@ The three names are this page's shorthand. A type overlay cannot name a function
 
 ### 14.1 `Std.Log`
 
-`Logger` can be written today: its sink is a concrete function value and its text is built by concatenation.
+`Logger`: its sink is a concrete function value and its text is built by concatenation.
 
 - `LogLevel` is a fieldless enum, in order: `Trace`, `Debug`, `Info`, `Warn`, `Error`, `Off`. Levels compare by ordinal.
 - **The sink is a function value** of type `(string) → void`, called once per accepted record with the finished line, without a line terminator. `Console.print_line` is a sink. A closure that appends to a captured list is a sink for tests; because a captured list is shared, the test reads the list afterwards. A sink that can fail handles its own failure, typically by counting it in a captured `Cell`.
 - Module functions `create(name: string, sink, level: LogLevel)` and `create_timed(name, sink, level, clock: Clock)`.
 - Each record is one line: with a clock, the instant's text and a space; then the level in uppercase, a space, the name, `: `, and the message. If the clock fails, the timestamp is `-`.
-- **Decision:** without a clock there is no timestamp, so log output is deterministic by default.
-- Members: `trace`, `debug`, `info`, `warn`, `error` (each taking a message), `log(level, message)`, `log_lazy(level, make: () → string)` (the function runs only when the level is enabled), `is_enabled(level)`, and `set_level(level)`.
-- **Decision:** there is no global logger registry. A logger is passed to the code that uses it.
+- Without a clock there is no timestamp, so log output is deterministic by default.
+- Members: `trace`, `debug`, `info`, `warn`, `error` (each taking a message), `log(level, message)`, `log_lazy(level, make: () → string)` (the function runs only when the level is enabled), `is_enabled(level)`, and the field `level`, which a program assigns to change the logger's level.
+- There is no global logger registry. A logger is passed to the code that uses it.
 
 ### 18.2 Program, console, and testing
 
@@ -173,3 +188,7 @@ The three names are this page's shorthand. A type overlay cannot name a function
 - **Process exit.** `Process.exit` is available without a capability. A test that exits with a nonzero status fails.
 - **Std.Test messages.** `assert_equal_float64` compares with float `equals` (NaN equals NaN, `0.0` differs from `-0.0`). `assert_none` and `assert_err` report `expected None, got Some` and `expected Err, got Ok` without the value's text, so they work for payload enums. `assert_not_equal` reports `expected a value other than <x>`.
 - **Console.** Output is unbuffered. Input is read in 4,096-byte requests shared by `read_line` and `input()`. A write that makes no progress is an `Other` error.
+
+### Task safety
+
+A function that a spawned task calls must be task-safe ([Concurrency, section 5.2](https://github.com/Kayyo321/neura/blob/main/docs/lang/Concurrency.md#52-task-safe-calls)). `read_line` and the byte source that `input()` returns are not: the read-ahead buffer is a module binding that belongs to the root task, so only the root task reads standard input. Every other function of this module, output and formatting included, is task-safe. [Task safety of the library](StandardLibrary#task-safety) lists every exception, and `neura check --task-safety` reports the answer for any function.

@@ -4,8 +4,10 @@
 
 - [Tutorial](Tutorial)
 - [Tooling](Tooling)
+- [Install and update](Install)
+- [Native executables](Standalone)
 - [Language overview](Overview)
-- [Feature status and decisions](Status)
+- [Feature status](Status)
 
 **Language reference**
 
@@ -16,10 +18,15 @@
 - [Collections](Collections)
 - [Object lifecycle](ObjectLifecycle)
 - [Polymorphism](Polymorphism)
+- [Tags](Tags)
 - [Errors](Errors)
 - [Testing](Testing)
 - [Resources and concurrency](ResourcesConcurrency)
+- [Tasks and the scheduler](Concurrency)
+- [GPU execution](GpuExecution)
+- [Foreign interop](ForeignInterop)
 - [Project structure](ProjectStructure)
+- [Diagnostic codes](Diagnostics)
 
 **Standard library**
 
@@ -35,5 +42,15 @@
 - [NeuraIR format](NirFormat)
 - [NVR format](NVR)
 - [Neura Virtual Machine](NVM)
+- [Kernels](Kernels)
+- [Wall-clock benchmarks](Benchmarks)
 - [Decompiler](Decompiler)
 - [Release checklist](Release)
+
+**Contributing**
+
+- [Coding style](CodingStyle)
+- [Continuous integration](ContinuousIntegration)
+- [Repository settings](RepositorySettings)
+- [Release process](ReleaseProcess)
+- [Code signing policy](CodeSigning)

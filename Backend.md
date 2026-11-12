@@ -1,4 +1,7 @@
+<!-- Generated from docs/Backend.md by scripts/generate-wiki.py. Edit that file, not this one. -->
 # Neuron conversion and execution
+
+[Wiki home](https://github.com/Kayyo321/neura/wiki) · [Language overview](https://github.com/Kayyo321/neura/wiki/Overview) · [Feature status and open decisions](https://github.com/Kayyo321/neura/wiki/Status)
 
 This page describes the implemented back half of the toolchain: `IRtoNeuronConversion`, the NVR writer and loader, and the Neura Virtual Machine. [NVM](NVM) and [NVR](NVR) define the contracts. This page records how the implementation meets them, the decisions it takes where the language is still open, and what the tests establish.
 
@@ -19,15 +22,19 @@ hello.nvr --> load --> bind imports --> Execution
 | `src/neura-ir/nir_format.*` | `neura_compiler` | The `.nir` reader and writer. [NeuraIR file format](NirFormat) specifies the encoding. |
 | `src/neura-ir/specialize.*` | `neura_compiler` | Generic specialization. |
 | `src/neura-ir/float.*` | `neura_compiler` | Float formats and exact decimal literal conversion. |
-| `src/backend/circuit.*` | `neura_compiler` | Neuron circuits for bits and fixed-width integers. |
-| `src/backend/float_circuit.*` | `neura_compiler` | Neuron circuits for IEEE floating point in any exponent and fraction width. |
-| `src/backend/block_synth.*` | `neura_compiler` | Block assembly: inputs, checks, pending assignments, exits, and the selector. The converter and the decompiler share it. |
+| `src/circuit/circuit.*` | `neura_circuit` | Neuron circuits for bits and fixed-width integers. |
+| `src/circuit/float_circuit.*`, `float_format.hpp` | `neura_circuit` | Neuron circuits for IEEE floating point in any exponent and fraction width, and the format description they share with the compiler. |
+| `src/circuit/block_synth.*` | `neura_circuit` | Block assembly: inputs, checks, pending assignments, exits, and the selector. The converter and the decompiler share it. |
 | `src/backend/converter.*` | `neura_compiler` | `IRtoNeuronConversion` and the build pipeline shared by both routes. |
 | `src/nvr/` | `neura_nvr` | The image model, the writer, and the validating loader. |
-| `src/nvm/` | `neura_nvm` | Execution, host services, the console sink, and host traces. |
-| `src/decompiler/` | `neura_decompiler` | Assembly, lifting, and the reconstruction form ([Decompiler](Decompiler)). |
+| `src/nvm/` | `neura_nvm` | Execution, graph devices and layered tables, fleets, host services, the console sink, and host traces. |
+| `src/gpu/` | `neura_gpu` | Optional Vulkan graph evaluator with a dynamically loaded Vulkan loader. |
+| `src/runner/` | `neura_runner` | Shared host setup, trace handling, and run diagnostics. |
+| `src/launcher/` | `neura_launcher`, `neura_launcher_static` | CPU launchers and the executable container. |
+| `src/lift/` | `neura_lift` | Lifted blocks ([NVM](NVM#execution-tiers)): the typed expressions behind a block's graph, the structural search that finds them, the structural and overflow proofs, and the lowering to native 64-bit operations. Tier 1 of the runtime; the executor does not use it yet. |
+| `src/decompiler/` | `neura_decompiler` | Assembly, the reconstruction form, and the evidence it reports ([Decompiler](Decompiler)). Lifting itself is in `neura_lift`. |
 
-`neura_nvm` links only `neura_nvr`, so a runtime-only distribution needs no compiler code. The `neura` executable links both and provides `neura run`.
+`neura_circuit` links only `neura_nvr` and `neura_compiler` links it, so the circuit library builds without the rest of the compiler. `neura_lift` links only `neura_circuit`, so a runtime can link it without compiler code; `neura_decompiler` links it. `neura_nvm` links only `neura_nvr`, so a runtime-only distribution needs no compiler code. The `neura` executable links both and provides `neura run`.
 
 ## Supported NeuraIR
 
@@ -64,12 +71,20 @@ Conversion lowers an operation only where the language defines its result. Where
 | `collection`, `index`, `append`, `remove_at` | `AllocateCollection`, `ReadElement`, `WriteElement`, `AppendElement`, and `RemoveElement`. |
 | `destroy` | `ReadTag`, dispatch to a generated destructor for the runtime class, then `FreeObject`. |
 | `discard` | Evaluates the operand, including its checks, and drops the value. |
+| `task_scope` | A `scope-enter` scheduler exit (its slot receives the scope identity when the scope has a handle), the body, and a `scope-exit` exit where control falls off the end. `return`, `break`, and `continue` inside the body first evaluate their value and then emit a `scope-exit` for each scope they leave. |
+| `spawn` | A `spawn` scheduler exit that targets the `$invoke` method of the function value's capture layout and passes that object. Its slot receives the task identity, and is absent for a spawn statement. |
+| `scheduler_call` | One scheduler exit whose operation code comes from the call's text (`join`, `scope.cancel`, `channel.send`, `select`, ...), with its operands evaluated left to right and spilled to slots; `channel.open` passes its element type as the target, `parallel.start` the item's `$invoke`, and `select` its default flag. `transfer.check` is checked at compile time and emits nothing. |
+| The `poll` flag on `call`, `virtual_call`, call-closure, and `loop` | The poll bit of the call or continue exit that makes the call or takes the back edge, including the call exits of a dispatch block. It adds no block. |
 
 The build stops with a source diagnostic, before any output is written, for:
 
 - Programs without a unique entry override from `Std.Program.Entry`.
 - A module call that resolves to an interface function without a body.
 - Generic specialization that does not terminate ([Polymorphism](Polymorphism#type-arguments-and-specialization)).
+
+## Tasks
+
+An image with tasks is NVR 1.5. The converter marks the image concurrent when it emits a scheduler exit or a poll, and then writes the `TRNS` table: the layouts of transferable classes (`Std.Concurrent` handles, capture layouts, and function signature layouts whose closures are all transferable), of payload enums, and of tuples, closed under parents. Task bodies are ordinary functions: a spawned task starts in the `$invoke` method of a generated capture layout, whose fields hold the callee value, receiver, and arguments the parent evaluated. A block that only polls and continues is kept, because the poll is an effect of its exit. Because the poll rides on the exit, the number of polls a task counts follows the language operations and is the same for optimized and unoptimized builds. The runtime part (queues, quantum, limits, statuses 137, 132, and 134) is in [NVR](NVR#scheduler-operations-15) and [Concurrency](Concurrency#10-runtime). The evidence is `backend-concurrency`, which builds every concurrent fixture with the real pipeline, optimized and not, runs it on the NVM, and requires the same host requests, exit status or trap class, and schedule as an independent evaluator extended with the same scheduler, a repeat on a clean state, and the same result for each member of a fleet.
 
 ## Generics
 
@@ -83,16 +98,16 @@ A three-part `for` lowers to a block holding the initializer and a NeuraIR loop 
 
 ## Initialization
 
-The image's entry is a generated start function. It runs each initialization statement in the [documented order](Modules#initialization), writing globals with `WriteGlobal`, then calls `main` with the arguments and maps the `Std.Program.ExitCode` it returns to the process status: `Ok` to 0, `Failure` to 1, and `Status(n)` to `n` after two blocks check `n < 0` and then `n > 255`, each a comparison with one constant, and trap with `invalid argument: exit status` otherwise. Literal initializers stay image constants, so their globals are initialized at load. Under `neura test`, each test gets a start function that runs the same initialization, calls the test, and returns 0. Files that import each other form a cycle that starts once the files it imports from outside have run.
+The image's entry is a generated start function. It runs each initialization statement in the [documented order](Modules#initialization), writing globals with `WriteGlobal`, then calls `main` with the arguments and maps the `Std.Program.ExitCode` it returns to the process status: one block per payload-free variant compares the tag with that variant's ordinal and returns its fixed status (`Ok` 0, `Failure` 1, then `SeriousFailure` through `FileSizeExceeded`), and `Status(n)` returns `n` after two blocks check `n < 0` and then `n > 255`, each a comparison with one constant, and trap with `invalid argument: exit status` otherwise. Literal initializers stay image constants, so their globals are initialized at load. Under `neura test`, each test gets a start function that runs the same initialization, calls the test, and returns 0. Files that import each other form a cycle that starts once the files it imports from outside have run.
 
 ## Semantic decisions
 
-These choices follow the existing contracts where they apply. Where the language is open, the backend takes the narrowest choice that agrees with every value the language could later define. A program that never reaches an undefined case behaves the same under any future decision.
+These choices follow the existing contracts where they apply. Where the language leaves a rule open, the backend takes the narrowest choice that agrees with every value a later language decision could define. A program that never reaches an open case does not depend on the choice.
 
 | Area | Language status | Backend behavior |
 | --- | --- | --- |
 | Integer overflow | [Specified](Numbers) | `+`, `-`, `*`, and unary `-` trap with reason 1 when the exact result is outside the type. Nothing wraps or saturates. |
-| Division | Specified | `/` truncates toward zero and `%` takes the dividend's sign. A zero divisor and `MIN / -1` trap with reason 1; `MIN % -1` is 0. Before this release an inexact quotient trapped; it now truncates. |
+| Division | Specified | `/` truncates toward zero and `%` takes the dividend's sign. A zero divisor and `MIN / -1` trap with reason 1; `MIN % -1` is 0. |
 | Floating point | Specified | IEEE 754 with ties-to-even rounding, subnormals, and no traps. Every NaN result is the canonical quiet NaN. The optimizer does not fold float arithmetic. |
 | Conversions | Specified | Checked: out-of-range integer results and float-to-integer conversions of NaN, infinities, and out-of-range values trap with reason 1. |
 | Negative index | Bounds error | A signed index is checked for a negative value in the graph, which traps with reason 2 before the value is converted to the `uint64` index of the state operation. NVM reports an index at or beyond the length as a bounds fault. |
@@ -101,8 +116,8 @@ These choices follow the existing contracts where they apply. Where the language
 | Module globals | Storage is open | One storage location per declared global. An inherited global that is not overridden is the same storage through the base and the derived module. An override has its own storage. The IR reference evaluator uses the same rule. |
 | Initialization order | [Specified](Modules#initialization) | Literal initializers become NVR global initializers. Other initializers and top-level statements run in a generated start function, files after their imports and each file in source order. A read before initialization is an NVM fault. Optimization keeps the root form of every global initializer, so `2 * 3` is not folded into a literal that would change when its global is set. |
 | Enums | [Specified](Types#enums) | Fieldless enums use `uint32` ordinals. Payload enums use typed layouts with an ordinal tag and the active fields. The legacy exit enum uses `int32`. |
-| Construction | Proposed in [Object lifecycle](ObjectLifecycle) | The base constructor runs, then this class's field initializers, then the rest of the declared `init`. Fields without an initializer start uninitialized; reading one before a store traps. |
-| Destruction | Proposed | Cleanup dispatches on the runtime class and runs each `deinit` from the most derived class toward the bases. Then the object is freed. A later use of the handle traps. |
+| Construction | [Specified](ObjectLifecycle#construction) | The base constructor runs, then this class's field initializers, then the rest of the declared `init`. Fields without an initializer start uninitialized; reading one before a store traps. |
+| Destruction | [Specified](ObjectLifecycle#destruction) | Cleanup dispatches on the runtime class and runs each `deinit` from the most derived class toward the bases. Then the object is freed. A later use of the handle traps. |
 | Console write failure | [Specified](Stdlib-Design#111-stdio) | `Console.print_line` traps with reason 3 and `console write failed`; `try_print_line` and the other console forms return an `Io` error. |
 | Assertions | [Specified](Testing) | A failed `Std.Test` assertion is a message trap (reason 3) whose message the test runner reports. |
 | For-each modification | [Specified](CoreLanguage#loops) | A changed list version traps with reason 5 at the `for` statement. |
@@ -132,7 +147,7 @@ Arithmetic uses these gadgets:
 - Integer conversions extend or truncate lanes and check that every dropped lane equals the sign the target needs.
 - Integer shifts use one mux stage per power of two below the word width. The left shift fills with zeros, and the right shift fills with zeros or the sign bit. Any set lane above the count lanes used by the stages selects a reason-1 trap.
 
-Float circuits (`src/backend/float_circuit.cpp`) are written once for any exponent and fraction width and instantiated for the four formats. An operand is unpacked into sign, exponent, and significand with an explicit leading bit, and flags for NaN, infinity, and zero. Addition aligns the smaller operand with a barrel shifter that keeps a sticky bit, adds or subtracts with three extra lanes (guard, round, sticky), and normalizes. Multiplication forms the full product of the significands with the column multiplier. Division normalizes both significands and runs restoring division for `fraction + 3` quotient bits, with the remainder as sticky. Every operation and conversion ends in one shared round-and-pack step: a leading-zero normalization limited by the exponent, a right shift into the subnormal range, round to nearest even, and overflow to infinity. Special cases select the canonical NaN, an infinity, or a signed zero last.
+Float circuits (`src/circuit/float_circuit.cpp`) are written once for any exponent and fraction width and instantiated for the four formats. An operand is unpacked into sign, exponent, and significand with an explicit leading bit, and flags for NaN, infinity, and zero. Addition aligns the smaller operand with a barrel shifter that keeps a sticky bit, adds or subtracts with three extra lanes (guard, round, sticky), and normalizes. Multiplication forms the full product of the significands with the column multiplier. Division normalizes both significands and runs restoring division for `fraction + 3` quotient bits, with the remainder as sticky. Every operation and conversion ends in one shared round-and-pack step: a leading-zero normalization limited by the exponent, a right shift into the subnormal range, round to nearest even, and overflow to infinity. Special cases select the canonical NaN, an infinity, or a signed zero last.
 
 Measured cost of one signed operation on two variable operands, in neurons and edges:
 
@@ -185,14 +200,19 @@ Each of these decisions holds in both the writer and the loader and is recorded 
 - **Graph inputs.** A constant can supply graph inputs. A text constant supplies its 64-bit handle.
 - **Minimal versions.** The writer emits NVR 1.0 unless the image uses a 1.1 feature: a float type, `ReadVersion`, or trap reason 5. Images of programs that use none of them are 1.0.
 - **Optional sections.** The loader keeps unknown optional sections as raw bytes and the writer writes them back in tag order, so decoding and re-encoding any valid image reproduces its bytes. With the source map, the compiler writes the optional `NAME` section for tools.
+- **Lift hints.** While it builds a block, the converter records the typed operation each graph value computes over the block's inputs: every arithmetic, bitwise, shift, comparison, Boolean, conversion, float, and index operation it converts, in the order it builds them, and the condition of a branch or short-circuit exit. A block whose values and condition are all described, and whose regeneration from the recorded form reproduces the emitted block and graph, gets an entry in the optional `LIFT` section ([NVR](NVR#lift-hints)); dispatch blocks record the layouts each call exit is taken for. Blocks built with an operation the converter does not record (value hashing and float normalization for `equals`, for example) get no hint and can still be lifted by the runtime's search. The section adds about 1% to 3% to an image, raises no format version, and `--no-lift-hints` omits it without changing any other byte. The runtime never trusts it ([Execution tiers](NVM#execution-tiers)).
 
 The loader validates every rule in NVR's "Writer and loader requirements" before execution. Each count is bounded by the bytes that remain, using the smallest encoding of one element, and by `LoadLimits`, before storage is reserved.
 
 ## Running an image
 
-`neura run image.nvr -- args...` loads the image, binds `neura.console.write_line` to standard output and the test assertions to services that record failures, and runs it. The process status is the entry function's `int32` result; POSIX keeps its low 8 bits. A trap prints a diagnostic and exits with status 70. A load, bind, or usage error exits with status 1. `--max-steps`, `--max-frames`, and `--max-heap-cells` set run limits. The defaults are 100,000,000 steps, 10,000 frames, and 2²⁶ heap cells. A heap cell is one heap entry, object field, collection element, or text byte.
+`neura run image.nvr -- args...` loads the image, binds `neura.console.write_line` to standard output and the test assertions to services that record failures, and runs it. The process status is the entry function's `int32` result; POSIX keeps its low 8 bits. A trap prints a diagnostic and exits with the status `nvm::exit_status` assigns its class: 136 for arithmetic, 139 for bounds, uninitialized reads, nil, and frame depth, 134 for message traps, iteration changes, and failed casts, 132 for invalid dispatch and malformed graphs, 137 for heap and handle exhaustion, and 152 for the step limit. A load, bind, or usage error exits with status 1. `--max-steps`, `--max-frames`, and `--max-heap-cells` set run limits. The defaults are 100,000,000 steps, 10,000 frames, and 2²⁶ heap cells. A heap cell is one heap entry, object field, collection element, or text byte.
 
 The embedding API is `nvm::Execution`. `advance()` runs until the run completes, traps, or issues a host request. `complete()` supplies the response to a pending request, so a host can suspend the run between them. `nvm::run` drives a run with bound services synchronously. `nvm::bind` matches imports to an `nvm::HostRegistry` by name, version, and signature. Console output goes through an injectable `nvm::ConsoleSink`. `nvm::StringSink` captures exact bytes and can be given a capacity to simulate a failed or partial write. Traps report a kind, such as a program trap with its reason, a bounds fault, an invalid handle, or a limit, along with the function and block, and the source location when the image has a source map.
+
+The NVM library defaults to the reference evaluator. `nvm::Execution`, `nvm::run`, `nvm::record`, `nvm::replay`, and `nvm::Fleet` use a graph device only when the caller supplies one. Declined jobs use the reference evaluator. With no usable device, CLI auto and always modes fall back to the reference evaluator without a diagnostic unless `--require-gpu` is set. In that case startup fails before entry. `nvm::Fleet` advances independent executions of one validated image and offers each round as a batch to an optional device. `nvm::run_fleet` drives host requests and callbacks in member order. `neura run --each` takes argument lists from a file. The CLI supports automatic placement, an explicit Vulkan mode, and CPU-only evaluation. Its `--stats` report includes placement and fallback information. [NVM fleets](NVM#fleets) [Tooling](Tooling#run-an-image-over-argument-lists)
+
+A packaged executable starts the CPU runner with its recorded limits and capabilities. The default launcher provides native interop under its recorded capability. The static launcher supplies Unsupported for those imports, and the packager rejects images that use them. [Native executables](Standalone)
 
 ## Tests and the limits of the evidence
 
@@ -204,12 +224,26 @@ The [release checklist](Release) maps each feature to its tests and states which
 | `backend-floats` | Float circuits against two independent references: exhaustively over every pair of the 6- and 8-lane formats e3m2 and e4m3 against a brute-force exact rational reference and a hardware double reference; exhaustively over every float16 and bfloat16 value for negation, conversions to and from wider formats and integers; on special and pseudo-random operands for float16, bfloat16, float32, and float64 arithmetic and comparisons against hardware float and double; literal conversion against `strtod` and `strtof`. |
 | `backend-format` | Hand-assembled 1.0 and 1.1 images decode to their models and the writer reproduces their bytes; malformed images, version mismatches, and 1.1 features in 1.0 images are rejected. |
 | `backend-vm` | Execution semantics of NVM. |
+| `backend-layered` | Packed graph tables, exact CPU model evaluation over the integer circuit domains, and traps and results across the image corpus. |
+| `backend-fleet` | Step transitions and member-order equivalence across the image corpus, fleet state and limits, and all 65,536 pairs for one 8-bit function. |
+| `backend-each` | Argument-list parsing, CLI diagnostics, and serial output, statistics, and status. |
+| `backend-placement` | Cost model fits, deterministic gate accounting, placement, timing correction, and fleet equivalence with fixed models. |
+| `gpu-device` | Vulkan graph outputs over the integer circuit domains, mixed and split batches, buffer growth, and calibration. |
+| `gpu-cli` | CPU and Vulkan runs, tests, fleets, and trace replay compared through the CLI. |
+| `backend-concurrency` | The scope fixtures (scopes, `spawn`, `join`, `is_finished`) from source to the NVM against an independent evaluator with the same scheduler: effects, status, and schedule, optimized and not, under several quanta and task limits; repeated runs; fleets; hand-assembled task images and their rejection. Channels, cancellation, timers, guards, overlapping host requests, and concurrent record and replay are tested on the NVM directly. `concurrency-frontend`, `concurrency-programs`, `concurrency-io`, `concurrency-schedules`, and `concurrency-parallel` check the source forms, the build routes, host I/O on the loopback interface, the test modes, and the parallel map through the CLI. |
 | `backend-nir` | `.nir` round trips, deterministic encoding, both build routes give identical images, corrupt files are rejected. |
 | `backend-conversion` | Compiled functions against the IR reference evaluator: integer, structure, and float fixtures, exhaustively over 8-bit domains where the parameters allow and on sampled float operands; whole-program stdout and initialization order against the evaluator. |
 | `backend-generics` | Instance caching, determinism, the specialization limits, and specialized functions against the evaluator exhaustively over 8-bit inputs. |
 | `backend-cli` | End-to-end builds and runs, reproducibility, isolated execution, every runnable example and driver, trap programs, unsupported builds, the test runner, and option errors. |
 | `backend-install` | The installed toolchain builds and runs Hello World from a directory without sources. |
+| `native-build`, `native-run`, `native-container` | Byte-preserving packaging, differential execution, and malformed container rejection. |
+| `native-policy`, `native-replay` | Recorded grants and limits, environment overrides, sealing, and cross-runner traces. |
+| `native-install`, `native-c-import` | Relocated launchers, static execution in a root with only the executable and procfs, and C-import target checks. |
 | `decompiler-*` | See [Decompiler](Decompiler#evidence). |
+| `lift-proof` | The structural proof accepts a regenerated block and rejects a graph with one weight or bias changed, forged hints (another operation, an unchecked addition, a missing input, operands of different widths, a missing value), and every one-weight edit of the recognized blocks of a compiled program. |
+| `lift-overflow` | The interval proof on constructed graphs: a bias, a product, and a running partial sum that overflow are rejected, and a sum reaching the maximum is accepted. The 0/1 lane arguments: exclusive equality tests, trap indicators, and a ripple-carry sum lane are proven bits, and overlapping or independent indicators are not. |
+| `lift-execute` | Each operation of the lift vocabulary, built as the converter builds it, lowered and compared with the reference evaluator lane by lane: every input for operands of up to 16 lanes (all 8-bit integer operations), otherwise boundary values crossed and seeded random values. Operations that must not lower (16-bit float arithmetic, conversions to 16-bit formats) are refused. |
+| `lift-corpus` | Every block of the example, backend, benchmark, and twelve standard library programs that lifts is compared with the reference on the same kinds of inputs, and each benchmark runs with a device that compares every executed lifted block with the reference. Prints coverage by blocks and by executed steps, and the rejection reasons. |
 
 These are observed agreements over the stated domains; the exhaustive checks are exhaustive only over the stated domains, and nothing here is a proof beyond them. The IR evaluator models objects, collections, floats, and initialization independently of the converter, but it shares the language rules as written in these pages, so a misreading common to both would not be caught. MSVC builds have not been verified.
 

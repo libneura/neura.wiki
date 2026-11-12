@@ -1,6 +1,6 @@
 # `Std.Collections.OrdinalMap`
 
-[Standard library index](Stdlib) · [Shared contracts and implementation decisions](Stdlib-Design) · [Language status](Status)
+[Standard library index](Stdlib) · [Standard library specification](Stdlib-Design) · [Language status](Status)
 
 Import this module as `Std.Collections.OrdinalMap`. Its [source](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra) defines the shipped declarations. The [declaration reference](#exported-declarations) lists its exported members and links each declaration to its source.
 
@@ -8,7 +8,7 @@ Import this module as `Std.Collections.OrdinalMap`. Its [source](https://github.
 
 - [Exported declarations for `Std.Collections.OrdinalMap`](#exported-declarations)
 - [Failure, equality, ordering, iteration, and resource contracts](Stdlib-Design#5-core-contracts)
-- [Implementation decisions and verification limits](Stdlib-Design#18-implementation-decisions)
+- [Behavior details and verification limits](Stdlib-Design#18-behavior-details)
 
 ## Exported declarations
 
@@ -17,58 +17,67 @@ These declarations are extracted from the module source. Notes reproduce adjacen
 <!-- BEGIN SOURCE API -->
 The following public declarations are taken from the module source; each links to its definition. Notes reproduce adjacent source comments where present. Inherited members are documented on their declaring types. Consult the contracts and source for behavior, preconditions, and failures that are not stated here.
 
-- **OrdinalMap** · [`export let OrdinalMap = class<V> implements MutableMap<int, V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L15)
-- **OrdinalMap.OrdinalMap** · [`export let init = func(limit: int)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L25)
+- **OrdinalMap** · [`export let OrdinalMap = class<V> implements MutableMap<int, V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L16)
+  A mutable map for a fixed range of integer keys. A key outside that range causes a bounds trap. Tagged `#NotThreadSafe`.
+- **OrdinalMap.OrdinalMap** · [`export let init = func(limit: int)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L30)
   An empty map for the keys 0 through `limit` - 1. Traps with "invalid argument: negative size".
-- **OrdinalMap.OrdinalMap** · [`export let size = func -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L72)
-- **OrdinalMap.OrdinalMap** · [`export let is_empty = func -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L74)
-- **OrdinalMap.OrdinalMap** · [`export let clear = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L76)
-- **OrdinalMap.OrdinalMap** · [`export let contains_key = func(key: int) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L87)
-- **OrdinalMap.OrdinalMap** · [`export let get = func(key: int) -> optional.Optional<V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L89)
-- **OrdinalMap.OrdinalMap** · [`export let get_or = func(key: int, fallback: V) -> V`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L97)
-- **OrdinalMap.OrdinalMap** · [`export let require = func(key: int) -> V`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L106)
-  Traps with "no such element" when the key is absent.
-- **OrdinalMap.OrdinalMap** · [`export let set = func(key: int, value: V)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L116)
-  Associates the value, replacing any previous one. Replacing is not structural.
-- **OrdinalMap.OrdinalMap** · [`export let delete = func(key: int) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L126)
-  Removes the key; returns whether it was present.
-- **OrdinalMap.OrdinalMap** · [`export let put = func(key: int, value: V) -> optional.Optional<V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L136)
-  The previous value.
-- **OrdinalMap.OrdinalMap** · [`export let remove = func(key: int) -> optional.Optional<V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L147)
-- **OrdinalMap.OrdinalMap** · [`export let keys = func -> int[list]`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L158)
-  The keys in ascending order.
-- **OrdinalMap.OrdinalMap** · [`export let values = func -> V[list]`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L172)
-  The values in key order.
-- **OrdinalMap.OrdinalMap** · [`export let entries = func -> [int, V][list]`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L186)
-- **OrdinalMap.OrdinalMap** · [`export let iterator = func -> iterators.Iterator<[int, V]>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L201)
-  [key, value] entries in key order; fail-fast.
-- **OrdinalMap.OrdinalMap** · [`export let put_all = func(other: OrdinalMap<V>)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L206)
-  Sets every entry of the other map, in its key order. A key at or beyond this map's size is a bounds trap.
-- **OrdinalMap.OrdinalMap** · [`export let contains_value = func(value: V) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L213)
-  By equals, with `value` as the receiver.
-- **OrdinalMap.OrdinalMap** · [`export let for_each = func(action: func(int, V) -> void)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L223)
-  In key order. The action must not change the map structurally.
-- **OrdinalMap.OrdinalMap** · [`export let remove_if = func(drop: func(int, V) -> bool) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L239)
-  Calls `drop` once per entry in key order and removes the matches. Returns how many were removed.
-- **OrdinalMap.OrdinalMap** · [`export let get_or_put = func(key: int, make: func() -> V) -> V`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L262)
-  The existing value, or the result of `make`, stored. `make` must not change the map.
-- **OrdinalMap.OrdinalMap** · [`export let merge = func(key: int, value: V, combine: func(V, V) -> V) -> V`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L276)
-  Stores `value` when the key is absent, otherwise the combination of the old and the new value; returns what was stored.
-- **OrdinalMap.OrdinalMap** · [`export let compute = func(key: int, f: func(int, optional.Optional<V>) -> optional.Optional<V>) -> optional.Optional<V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L291)
-  Stores a Some result and removes the key for None; returns the result.
-- **OrdinalMap.OrdinalMap** · [`export let.override equals = func(other: class) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L308)
-  Another OrdinalMap with the same value type and size that holds an equal value for each of this map's keys.
-- **OrdinalMap.OrdinalMap** · [`export let.override hash_code = func -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L331)
+- **OrdinalMap.OrdinalMap** · [`export let size = func -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L80)
+  Returns the number of entries.
+- **OrdinalMap.OrdinalMap** · [`export let is_empty = func -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L83)
+  Returns true when there are no entries.
+- **OrdinalMap.OrdinalMap** · [`export let clear = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L86)
+  Removes all entries while preserving the permitted key range. Invalidates active iterators.
+- **OrdinalMap.OrdinalMap** · [`export let contains_key = func(key: int) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L98)
+  Reports whether an entry exists for `key`.
+- **OrdinalMap.OrdinalMap** · [`export let get = func(key: int) -> optional.Optional<V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L102)
+  Returns the associated value as `Some`, or `None` when the key is absent. Tagged `#NoDiscard`.
+- **OrdinalMap.OrdinalMap** · [`export let get_or = func(key: int, fallback: V) -> V`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L111)
+  Returns the associated value, or `fallback` when the key is absent.
+- **OrdinalMap.OrdinalMap** · [`export let require = func(key: int) -> V`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L120)
+  Returns the associated value. Traps with `no such element` when the key is absent.
+- **OrdinalMap.OrdinalMap** · [`export let set = func(key: int, value: V)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L129)
+  Stores the value for `key`. Replacing an existing value preserves the key and iterator validity.
+- **OrdinalMap.OrdinalMap** · [`export let delete = func(key: int) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L139)
+  Removes the entry for `key`. Returns true if an entry was present.
+- **OrdinalMap.OrdinalMap** · [`export let put = func(key: int, value: V) -> optional.Optional<V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L149)
+  Stores the value for `key` and returns its previous value as `Some`, or `None` for a new key.
+- **OrdinalMap.OrdinalMap** · [`export let remove = func(key: int) -> optional.Optional<V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L161)
+  Removes the entry for `key` and returns its value as `Some`, or `None` when absent.
+- **OrdinalMap.OrdinalMap** · [`export let keys = func -> int[list]`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L172)
+  Copies the keys to a new built-in list in ascending key order.
+- **OrdinalMap.OrdinalMap** · [`export let values = func -> V[list]`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L186)
+  Copies the values to a new built-in list in ascending key order.
+- **OrdinalMap.OrdinalMap** · [`export let entries = func -> [int, V][list]`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L201)
+  Copies the `[key, value]` tuples to a new built-in list in ascending key order.
+- **OrdinalMap.OrdinalMap** · [`export let iterator = func -> iterators.Iterator<[int, V]>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L216)
+  Returns a fail-fast iterator over `[key, value]` tuples in ascending key order.
+- **OrdinalMap.OrdinalMap** · [`export let put_all = func(other: OrdinalMap<V>)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L220)
+  Sets every entry from `other` in ascending key order. A source key at or beyond this map's construction limit causes a bounds trap.
+- **OrdinalMap.OrdinalMap** · [`export let contains_value = func(value: V) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L227)
+  Tests whether `value.equals(held_value)` is true for any entry.
+- **OrdinalMap.OrdinalMap** · [`export let for_each = func(action: func(int, V) -> void)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L238)
+  Calls `action` with the key and value of each entry in ascending key order. The action leaves the map structure unchanged.
+- **OrdinalMap.OrdinalMap** · [`export let remove_if = func(drop: func(int, V) -> bool) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L255)
+  Calls `drop` once per entry in ascending key order and removes each match as it goes. The predicate leaves the map structure unchanged. The number of removed entries.
+- **OrdinalMap.OrdinalMap** · [`export let get_or_put = func(key: int, make: func() -> V) -> V`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L278)
+  Returns the associated value, or calls `make` once, stores its result, and returns it when absent. The factory leaves the map structure unchanged.
+- **OrdinalMap.OrdinalMap** · [`export let merge = func(key: int, value: V, combine: func(V, V) -> V) -> V`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L292)
+  Stores and returns `value` when the key is absent. Otherwise stores and returns `combine(old, value)`. The combiner leaves the map structure unchanged.
+- **OrdinalMap.OrdinalMap** · [`export let compute = func(key: int, f: func(int, optional.Optional<V>) -> optional.Optional<V>) -> optional.Optional<V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L308)
+  Calls `f` with the key and its optional current value. Stores a `Some` result or removes the entry for `None`. The callback leaves the map structure unchanged. The result of the callback.
+- **OrdinalMap.OrdinalMap** · [`export let.override equals = func(other: class) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L324)
+  Reports whether `other` is an OrdinalMap with the same value type and equal associations. The permitted key limits may differ.
+- **OrdinalMap.OrdinalMap** · [`export let.override hash_code = func -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L347)
   The wrapping sum over entries of the key's hash exclusive-or the value's hash.
-- **OrdinalMap.OrdinalMap** · [`export let.override to_string = func -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L345)
-  `{k: v, k2: v2}` in key order; the map itself as a direct value prints "(this collection)".
-- **OrdinalMap** · [`export let create = func<V>(size: int) -> OrdinalMap<V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L418)
+- **OrdinalMap.OrdinalMap** · [`export let.override to_string = func -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L361)
+  Formats entries as `{k: v, k2: v2}` in key order. The map prints "(this collection)" where its own text reaches it again.
+- **OrdinalMap** · [`export let create = func<V>(size: int) -> OrdinalMap<V>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/ordinal-map.nra#L440)
   An empty map for the keys 0 through `size` - 1. Traps with "invalid argument: negative size".
 <!-- END SOURCE API -->
 
 ## Detailed contracts
 
-The following sections preserve the relevant descriptions and later implementation decisions from the standard-library design. Later implementation decisions qualify earlier plan text. The source and current [language status](Status) identify shipped behavior.
+The following sections are taken from the [standard library specification](Stdlib-Design) and the module's source comments. The source and the [language status](Status) identify shipped behavior.
 
 ### 5.7 Conformance summary
 
@@ -92,7 +101,7 @@ These are the intended source-module contracts. Compiler support for the operati
 
 This section fixes the member sets that the concrete classes and the interfaces in [section 9.10](Stdlib-Design#910-interfaces-and-read-only-views) share.
 
-The **Needs** column names the compiler facilities an implementation relies on.
+The **Needs** column names the compiler facilities of [section 3](Stdlib-Design#3-language-facilities) that a member uses.
 
 **List contract** (`ArrayList`, `LinkedList`)
 
@@ -153,20 +162,19 @@ The **Needs** column names the compiler facilities an implementation relies on.
 
 ### 9.9 `BitSet` and `OrdinalMap<V>`
 
-Both can be written today.
 
 - **`BitSet`** is a set of non-negative `int` values following the set contract. Layout: a built-in `uint32` list of words (bit `i` is in word `i / 32` at position `i % 32`) and a cached `count`. A negative element traps. Setting a bit beyond the last word appends zero words. Besides the contract it has `flip(i)`, the in-place `union_with`, `intersect_with`, `subtract`, and `symmetric_difference_with`, and `next_set(from) → int` (the next member at or after `from`, or -1). Every operation is a mask, a shift by 0 through 31, or a comparison on `uint32`; nothing wraps. Iteration is ascending. Equality is set equality, so trailing zero words do not matter.
 - **`OrdinalMap<V>`** is a map from the integers 0 through `n - 1` to values, with `n` fixed at construction. Layout: an `int` list `position` of length `n` (the key's place in the dense lists, or -1), a dense `int` list of keys, and a dense list of values. `set` appends to the dense lists; `delete` moves the last dense entry into the removed place and removes the last slot, so nothing is retained. Every operation is constant time. Iteration is in key order, by scanning `position`.
 
-**Enum keys.** The first plan had `EnumSet<E>` and `EnumMap<E, V>` built on intrinsics for an enum's variant count and for constructing a variant from an ordinal. Neither intrinsic is needed. A fieldless enum already converts to its ordinal with `as`, so a set of variants is a `BitSet` of ordinals and a map keyed by variants is an `OrdinalMap<V>` sized by the caller with the number of variants. The caller converts at the call. Going back from an ordinal to a variant is a `match`-style function the enum's author writes. This applies to fieldless enums only: a payload enum has no ordinal conversion, and nothing here constructs one.
+**Enum keys.** There is no `EnumSet<E>` or `EnumMap<E, V>`. A fieldless enum already converts to its ordinal with `as`, so a set of variants is a `BitSet` of ordinals and a map keyed by variants is an `OrdinalMap<V>` sized by the caller with the number of variants. The caller converts at the call. Going back from an ordinal to a variant is a `match`-style function the enum's author writes. This applies to fieldless enums only: a payload enum has no ordinal conversion, and nothing here constructs one.
 
 ### 18.8 Lists, deques, queues, and sorting
 
 - **Modification counts.** `ArrayList` uses its backing list's `version`; `ArrayDeque`, `LinkedList`, `PriorityQueue`, `BitSet`, and `OrdinalMap` share a `Cell<uint64>` count with their iterators. A callback or comparator that changes the collection traps with `collection modified during iteration`, and `Sorting` checks the list's version after every comparator call, also when it sorts a built-in list directly.
 - **Construction.** `new ArrayList<T>(items)` adopts the list, as `wrap` does. `PriorityQueue`'s constructor takes the items and the comparator and heapifies a copy. `ArrayDeque`, `LinkedList`, and `BitSet` also have `create` and `of`.
-- **Self-containment.** Text prints `(this collection)` for a collection that directly contains itself, through a shared depth counter (`Std.Collections.Internal.TextDepth`); deeper cycles still end with the frame-limit fault.
+- **Self-containment.** Text prints `(this collection)` where a collection's own text reaches it again, directly or through other collections. Each collection keeps the flag for this in the instance, so text conversion reads no module state and is task-safe ([Concurrency](Concurrency#52-task-safe-calls)).
 - **LinkedList.** `sort` and `binary_search` work on a copy; `sort` and `reverse` move values between existing nodes, which is not a structural change; `clear` unlinks every node. Positional access outside the list traps with `invalid argument: index out of range`.
 - **ArrayList.add_all** reads the argument up to its starting length, so `add_all(items())` doubles the list instead of trapping.
-- **Equality direction.** Search members call `value.equals(element)` with the probe as the receiver.
+- **Equality direction.** Search members call `value.equals(element)` with the searched value as the receiver.
 - **OrdinalMap.** A key outside 0 through n - 1 is the language's bounds trap, also in `contains_key`; `equals` is false when the other map holds a key beyond this map's size; `compute` returns the callback's result.
 - **Trap details.** `negative size`, `size above current size`, `range`, `negative count`, `index out of range`, and `negative element` after `invalid argument: `; `invalid state: ` for a failed `validate()`.

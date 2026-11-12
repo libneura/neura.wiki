@@ -1,45 +1,131 @@
+<!-- Generated from docs/lang/ObjectLifecycle.md by scripts/generate-wiki.py. Edit that file, not this one. -->
 # Object lifecycle
 
 [Wiki home](https://github.com/Kayyo321/neura/wiki) · [Language overview](https://github.com/Kayyo321/neura/wiki/Overview) · [Feature status and open decisions](https://github.com/Kayyo321/neura/wiki/Status)
 
-
-This page proposes constructors and explicit destruction for the class model illustrated by [polymorphism.nra](https://github.com/Kayyo321/neura/blob/main/examples/types/polymorphism.nra). The frontend recognizes the lifecycle syntax and emits NeuraIR operations for it. Ownership, allocation, and error handling remain open design areas.
+This page specifies constructors and explicit destruction for the class model illustrated by [polymorphism.nra](https://github.com/Kayyo321/neura/blob/main/examples/types/polymorphism.nra). The compiler lowers `new`, `init`, `super.init`, `deinit`, and `destroy` to NeuraIR operations, and the Neura Virtual Machine executes them. Ownership, alias safety, definite initialization of fields other than [`last` fields](#last-fields), and cleanup on failure are not specified; each limit is stated where it applies and listed in [Status](Status#open-language-decisions).
 
 ## Construction
 
 A class may declare an `init` function. `new` first ensures the class's
-[static initialization](https://github.com/Kayyo321/neura/wiki/Types#static-initialization). It then allocates
+[static initialization](Types#static-initialization). It then allocates
 an instance and passes its arguments to `init`. The function returns
 `void` and is called through construction. The resulting expression has
 the constructed class type.
 
+<!-- example: check -->
 ```neura
 let Message = class (
-    export let text: string;
+    export last text: string;
 
     export let init = func(initial_text: string) {
         text = initial_text;
-    }
+    };
 );
 
 let message = new Message("Hello");
 ```
 
-Field initializers run before the body of their declaring class's `init`. A constructor must initialize its class's fields without initializers before it completes. A class without a declared `init` has an implicit zero-argument constructor when its base can be initialized with no arguments and its own fields have initializers. Existing examples that assign fields after `new` depend on initialization rules that remain to be resolved; they should not be taken as verified examples of this proposed definite-initialization rule.
+Field initializers run before the body of their declaring class's `init`. A field without an initializer starts uninitialized. Except for a [`last` field](#last-fields), the compiler does not check that a constructor stores to such a field, and reading it before a store traps at run time (reason: `read of an uninitialized field`). A class without a declared `init` has an implicit zero-argument constructor when its base can be initialized with no arguments; otherwise `new` is rejected with `class 'C' needs a constructor to initialize its base`. Code that assigns fields after `new` is accepted for the same reason.
 
-For a derived class, `super.init(...)` must be the first statement of each declared constructor. It initializes the direct base before derived field initializers and the rest of the derived constructor execute. A class without a declared constructor implicitly invokes the base's zero-argument constructor. `new Derived(...)` selects from the constructors declared by `Derived`, and `super.init(...)` selects from the direct base. Both use [function overload resolution](https://github.com/Kayyo321/neura/wiki/CoreLanguage#function-overloads). Failure and partially constructed objects remain open design areas.
+For a derived class, `super.init(...)` must be the first statement of each declared constructor. It initializes the direct base before derived field initializers and the rest of the derived constructor execute. A class without a declared constructor implicitly invokes the base's zero-argument constructor. `new Derived(...)` selects from the constructors declared by `Derived`, and `super.init(...)` selects from the direct base. Both use [function overload resolution](CoreLanguage#function-overloads). Failure during construction and the state of a partially constructed object are not specified.
+
+### `last` fields
+
+A field declared `last` is assigned once. `last name: T = value;` is assigned by its initializer, and no constructor or method can assign it again (`E0401`). `last name: T;` has no initializer, and every `init` of its class assigns it exactly once, as `name = value;` or `instance.name = value;`, under the [deferred assignment](CoreLanguage#deferred-assignment) rules:
+
+- Each path through each `init` overload that returns, by `return` or by reaching the end, assigns the field (`E0446`). A class with such a field must declare an `init` (`E0446`).
+- `init` reads the field, or creates a closure that uses it, only where every path has assigned it (`E0441`, `E0443`). A second assignment, or one inside a loop, is an error (`E0440`, `E0442`).
+- Nothing else assigns it: not a method, a closure, another class, a derived class's `init`, or `other.name` for another instance (`E0445`). Any code can read it.
+
+<!-- example: check -->
+```neura
+let Account = class (
+    export last owner: string;
+    export last limit: int;
+    export last currency: string = "EUR";
+
+    export let init = func(owner: string) {
+        instance.owner = owner;
+        limit = 100;
+    } or func(owner: string, premium: bool) {
+        instance.owner = owner;
+        if (premium) {
+            limit = 1000;
+        } else {
+            limit = 10;
+        }
+    };
+);
+```
+
+The analysis checks the body of `init` only. A method that `init` calls before assigning a field, or a base class constructor that calls an overriding method, can still read the field before its store; that read traps at run time as for any field without an initializer.
+
+### Target-typed new
+
+Where the type of a value is already known, `new` can leave the class out:
+
+```text
+new-expression := "new" type "(" arguments ")"
+                | "new" "(" arguments ")"
+                | "new"
+```
+
+After `new`, an opening parenthesis always begins the constructor arguments, and `new` followed by anything that cannot begin a type, such as `;`, `,`, `)`, `]`, or `}`, is the form without arguments. A class in parentheses, `new (T)(x)`, is therefore [E0435](https://github.com/Kayyo321/neura/blob/main/docs/diagnostics/E0435.md); write `new T(x)`. `let a: T = new;` is the same as `let a: T = new T();`, and `let a: T = new(x, y);` is the same as `let a: T = new T(x, y);`: the constructor is selected, checked for access, and run exactly as for the written class, and errors in its arguments are the errors of `new T(...)`.
+
+The class to construct is the expected type of the `new`, which comes from:
+
+- the annotation of the binding or field it initializes, including an element of a [typed destructuring declaration](Types#typed-and-listed-destructuring);
+- the declared type of the variable, field, or element that an assignment stores to;
+- the declared result type of the function, for the value of a `return`;
+- the parameter, for a call argument, once the callee is known. Among overloads, a target-typed `new` fits every alternative whose parameter is a class it can construct, as a contextual argument, and an ambiguity is the usual [overload error](CoreLanguage#function-overloads);
+- the element type of a collection literal whose type is expected, and the arms of a conditional expression whose type is expected.
+
+A generic class takes its type arguments from the expected type, so `let box: Box<string> = new("text");` constructs `Box<string>`. The expected type must be a concrete class. With no expected type, or with an interface, the umbrella type `class`, a singleton, a type parameter, or a type that is not a class, the `new` is [E0420](https://github.com/Kayyo321/neura/blob/main/docs/diagnostics/E0420.md). An abstract class is rejected as for `new T()`.
+
+<!-- example: check -->
+```neura
+let Point = class (
+    export let x: int = 0;
+    export let y: int = 0;
+    export let init = func() {
+    } or func(x0: int, y0: int) {
+        x = x0;
+        y = y0;
+    };
+);
+
+let Box = class<T> (
+    export let item: T;
+    export let init = func(value: T) {
+        item = value;
+    };
+);
+
+let distance = func(from: Point, to: Point) -> int => (to.x - from.x) + (to.y - from.y);
+
+let origin: Point = new;
+let corner: Point = new(3, 4);
+let label: Box<string> = new("corner");
+let far = distance(new, new(10, 10));
+let make = func() -> Point {
+    return new(1, 1);
+};
+```
+
+[Anonymous classes](Types#anonymous-classes) describe which field initializers `new` runs for a class written in a type position.
 
 ## Destruction
 
-A class may declare a zero-argument `deinit` function returning `void`. The proposed `destroy object;` operation ends the object's lifetime and invokes cleanup from the most-derived class toward its bases, regardless of the static type of the reference. Each class's `deinit` runs at most once; base cleanup is automatic and must not be called explicitly. A class without `deinit` has no cleanup body of its own. Cleanup should release resources owned by that class, not resources it merely borrows.
+A class may declare a zero-argument `deinit` function returning `void`. The `destroy object;` statement ends the object's lifetime and invokes cleanup from the most-derived class toward its bases, regardless of the static type of the reference. Each class's `deinit` runs at most once; base cleanup is automatic and must not be called explicitly. A class without `deinit` has no cleanup body of its own. Cleanup should release resources owned by that class, not resources it merely borrows.
 
-Destruction invalidates the object for every alias. The VM traps if an operation subsequently dereferences the invalid handle. The example uses `destroy` only after the last use of its object. Static ownership checks, cleanup on errors, destructor visibility, and the behavior of failing cleanup remain open. Calling overridable methods during cleanup is likewise unspecified.
+Destruction invalidates the object for every alias. The VM traps with `invalid reference handle` if an operation subsequently dereferences the invalid handle. The example uses `destroy` only after the last use of its object. The compiler performs no ownership or alias check, and nothing in the language specifies cleanup on errors, destructor visibility, the behavior of failing cleanup, or calls to overridable methods during cleanup.
 
-The VM automatically reclaims unreachable heap storage, including cyclic object graphs. Reclamation can occur at allocation and list growth. It does not run `deinit`, and leaving a source scope does not schedule cleanup. Use explicit `destroy` for cleanup with program-visible effects. [Garbage collection in NVM](https://github.com/Kayyo321/neura/wiki/NVM#garbage-collection) describes which references retain an object and how reclamation interacts with runtime limits.
+The VM automatically reclaims unreachable heap storage, including cyclic object graphs. Reclamation can occur at allocation and list growth. It does not run `deinit`, and leaving a source scope does not schedule cleanup. Use explicit `destroy` for cleanup with program-visible effects. [Garbage collection in NVM](NVM#garbage-collection) describes which references retain an object and how reclamation interacts with runtime limits.
 
 ## Singleton lifecycle
 
-A [singleton](https://github.com/Kayyo321/neura/wiki/Types#singletons) runs its field initializers and optional
+A [singleton](Types#singletons) runs its field initializers and optional
 zero-argument `init` at its declaration's place in program initialization.
 Its construction also initializes the singleton type's own statics and any
 base dependencies. Ordinary static fields of an enclosing class still wait
@@ -52,4 +138,4 @@ invalidating the reference.
 
 ## Generic and polymorphic values
 
-A generic class can define `init` and `deinit` like any other class. A type parameter does not automatically grant permission to construct or destroy a value of that type; constructor bounds, ownership transfer, and cleanup of generic fields need their own rules. Destroying through a base-typed reference must still run the actual derived object's cleanup, subject to the unresolved aliasing rules above. Generic type arguments do not change dispatch of overridden methods.
+A generic class can define `init` and `deinit` like any other class. A type parameter does not grant permission to construct or destroy a value of that type; the language has no constructor bounds, no ownership transfer, and no rule for cleanup of generic fields. Destroying through a base-typed reference runs the actual derived object's cleanup. Generic type arguments do not change dispatch of overridden methods.

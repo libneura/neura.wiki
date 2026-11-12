@@ -1,6 +1,6 @@
 # `Std.Digest.Crc32`
 
-[Standard library index](Stdlib) · [Shared contracts and implementation decisions](Stdlib-Design) · [Language status](Status)
+[Standard library index](Stdlib) · [Standard library specification](Stdlib-Design) · [Language status](Status)
 
 Import this module as `Std.Digest.Crc32`. Its [source](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra) defines the shipped declarations. The [declaration reference](#exported-declarations) lists its exported members and links each declaration to its source.
 
@@ -8,7 +8,7 @@ Import this module as `Std.Digest.Crc32`. Its [source](https://github.com/Kayyo3
 
 - [Exported declarations for `Std.Digest.Crc32`](#exported-declarations)
 - [Failure, equality, ordering, iteration, and resource contracts](Stdlib-Design#5-core-contracts)
-- [Implementation decisions and verification limits](Stdlib-Design#18-implementation-decisions)
+- [Behavior details and verification limits](Stdlib-Design#18-behavior-details)
 
 ## Exported declarations
 
@@ -17,30 +17,32 @@ These declarations are extracted from the module source. Notes reproduce adjacen
 <!-- BEGIN SOURCE API -->
 The following public declarations are taken from the module source; each links to its definition. Notes reproduce adjacent source comments where present. Inherited members are documented on their declaring types. Consult the contracts and source for behavior, preconditions, and failures that are not stated here.
 
-- **Crc32** · [`export let Crc32 = class`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L54)
-  A running checksum. A new one, or one after reset, has the value 0, the checksum of no bytes.
-- **Crc32.Crc32** · [`export let init = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L57)
-- **Crc32.Crc32** · [`export let update = func(bytes: uint8[list])`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L61)
+- **Crc32** · [`export let Crc32 = class`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L17)
+  A running checksum. A new one, or one after reset, has the value 0, the checksum of no bytes. Tagged `#Final`.
+- **Crc32.Crc32** · [`export let init = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L22)
+  Initializes the checksum of an empty byte stream.
+- **Crc32.Crc32** · [`export let update = func(bytes: uint8[list])`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L26)
   Adds the bytes to the checksum.
-- **Crc32.Crc32** · [`export let value = func -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L67)
-  The checksum of every byte added since creation or the last reset. Reading it does not end the computation.
-- **Crc32.Crc32** · [`export let reset = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L69)
-- **Crc32** · [`export let create = func -> Crc32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L75)
-  A new checksum with no bytes added.
-- **Crc32** · [`export let of = func(bytes: uint8[list]) -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L78)
-  The checksum of the bytes.
+- **Crc32.Crc32** · [`export let value = func -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L33)
+  The checksum of every byte added since creation or the last reset. Reading it does not end the computation. Tagged `#Pure`.
+- **Crc32.Crc32** · [`export let reset = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L36)
+  Restores the initial register and discards the previous checksum state.
+- **Crc32** · [`export let create = func -> Crc32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L43)
+  A new checksum with no bytes added. Tagged `#Pure`, `#ThreadSafe`.
+- **Crc32** · [`export let of = func(bytes: uint8[list]) -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/digest/crc32.nra#L47)
+  The checksum of the bytes. Tagged `#NoDiscard`, `#Pure`, `#ThreadSafe`.
 <!-- END SOURCE API -->
 
 ## Detailed contracts
 
-The following sections preserve the relevant descriptions and later implementation decisions from the standard-library design. Later implementation decisions qualify earlier plan text. The source and current [language status](Status) identify shipped behavior.
+The following sections are taken from the [standard library specification](Stdlib-Design) and the module's source comments. The source and the [language status](Status) identify shipped behavior.
 
 ### 13.2 `Std.Digest`
 
-Both can be written today: they work on built-in `uint8` lists with the 32-bit recipes of [section 7.2](Stdlib-Design#72-arithmetic-without-wrapping-intrinsics).
+Both work on built-in `uint8` lists with the 32-bit recipes of [section 7.2](Stdlib-Design#72-arithmetic-without-wrapping-intrinsics).
 
-- **`Crc32`:** the IEEE 802.3 checksum (reflected polynomial 0xEDB88320, initial value and final exclusive-or of all ones). A 256-entry `uint32` list is computed on first use. `update(bytes)`, `value() → uint32`, `reset()`, and the module function `of(bytes) → uint32`.
-- **`Sha256`:** FIPS 180-4. `update(bytes)`, `finish()` (a built-in list of 32 bytes; a later `update` or `finish` traps with `invalid state: digest finished`), and the module function `of(bytes)`.
+- **`Crc32`:** the IEEE 802.3 checksum (reflected polynomial 0xEDB88320, initial value and final exclusive-or of all ones). `update(bytes)`, `value() → uint32`, `reset()`, and the module function `of(bytes) → uint32`. The kernels `neura.digest.crc32` and `crc32_update` compute it (P2a).
+- **`Sha256`:** FIPS 180-4. `update(bytes)`, `finish()` (a built-in list of 32 bytes; a later `update` or `finish` traps with `invalid state: digest finished`), and the module function `of(bytes)`. The kernels `neura.digest.sha256`, `sha256_init`, `sha256_update`, and `sha256_finish` compute it (P2a); a running digest keeps the kernel's 112-byte state in a private list.
 
 These are for integrity checks and content addressing. The library makes no claim about timing behavior.
 
@@ -54,4 +56,8 @@ These are for integrity checks and content addressing. The library makes no clai
 - **Json parse errors.** `Empty` for empty or all-whitespace text; `UnexpectedEnd` at the text length; `Syntax` for structure; `InvalidCharacter` inside a token, with escapes reported at the backslash; `OutOfRange` at the bracket that opens level 513. Top-level scalars are accepted.
 - **Json values.** Numbers compare by a canonical decimal text, including exponents beyond `int64`. `hash` starts each variant from its position (Null 1 through Object 6), and an object's hash combines its member count with the wrapping sum of its distinct member hashes, so it agrees with order-insensitive equality even when names repeat. `number_to_int64` is `None` for anything but a plain integer. `index` keeps the last value of a repeated name. A `StringMap<JsonValue>` supports lookups; its `equals` and `to_string` are rejected at build time because `JsonValue` has no built-in value members.
 - **Json traps.** `number is not finite`, `negative indent`, `number text`, and `number exponent out of range`, after `invalid argument: `.
-- **Sha256** keeps rolled loops: unrolling cut steps by about four but grew the image by 1.5 to 3.6 MB.
+- **Sha256** kept rolled loops while it was Neura code: unrolling cut steps by about four but grew the image by 1.5 to 3.6 MB. It now calls kernels (P2a), which cut the `sha256` benchmark from 163,795 steps and 861,597 image bytes to 31,043 steps (mostly building the input) and 600,765 bytes.
+
+### Task safety
+
+A function that a spawned task calls must be task-safe ([Concurrency, section 5.2](https://github.com/Kayyo321/neura/blob/main/docs/lang/Concurrency.md#52-task-safe-calls)). Every function of this module is task-safe: the checksum runs on a built-in kernel and keeps no module state, so a spawned task or a parallel item can compute one. [Task safety of the library](StandardLibrary#task-safety) lists every exception, and `neura check --task-safety` reports the answer for any function.

@@ -1,6 +1,6 @@
 # `Std.Text.Scalars`
 
-[Standard library index](Stdlib) · [Shared contracts and implementation decisions](Stdlib-Design) · [Language status](Status)
+[Standard library index](Stdlib) · [Standard library specification](Stdlib-Design) · [Language status](Status)
 
 Import this module as `Std.Text.Scalars`. Its [source](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra) defines the shipped declarations. The [declaration reference](#exported-declarations) lists its exported members and links each declaration to its source.
 
@@ -8,7 +8,7 @@ Import this module as `Std.Text.Scalars`. Its [source](https://github.com/Kayyo3
 
 - [Exported declarations for `Std.Text.Scalars`](#exported-declarations)
 - [Failure, equality, ordering, iteration, and resource contracts](Stdlib-Design#5-core-contracts)
-- [Implementation decisions and verification limits](Stdlib-Design#18-implementation-decisions)
+- [Behavior details and verification limits](Stdlib-Design#18-behavior-details)
 
 ## Exported declarations
 
@@ -17,46 +17,51 @@ These declarations are extracted from the module source. Notes reproduce adjacen
 <!-- BEGIN SOURCE API -->
 The following public declarations are taken from the module source; each links to its definition. Notes reproduce adjacent source comments where present. Inherited members are documented on their declaring types. Consult the contracts and source for behavior, preconditions, and failures that are not stated here.
 
-- **Scalars** · [`export const Replacement: uint32 = 65533`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L7)
+- **Scalars** · [`export const Replacement: uint32 = 65533`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L10)
   U+FFFD REPLACEMENT CHARACTER.
-- **Scalars** · [`export let is_valid = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L10)
-  At most 0x10FFFF and outside the surrogates 0xD800 through 0xDFFF.
-- **Scalars** · [`export let utf8_length = func(scalar: uint32) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L16)
-  The number of UTF-8 bytes that encode the scalar value, 1 through 4. Traps with "invalid argument: not a Unicode scalar value" for a surrogate or a value above 0x10FFFF.
-- **Scalars** · [`export let is_ascii = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L32)
-- **Scalars** · [`export let is_ascii_digit = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L35)
-  0 through 9.
-- **Scalars** · [`export let is_ascii_hex_digit = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L38)
-  0 through 9, A through F, and a through f.
-- **Scalars** · [`export let is_ascii_alphabetic = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L41)
-- **Scalars** · [`export let is_ascii_alphanumeric = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L44)
-- **Scalars** · [`export let is_ascii_uppercase = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L47)
-- **Scalars** · [`export let is_ascii_lowercase = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L49)
-- **Scalars** · [`export let is_ascii_whitespace = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L53)
-  Space, tab, LF, vertical tab, form feed, and CR: the set that Strings.trim removes and that the Regex class \s matches.
-- **Scalars** · [`export let is_ascii_punctuation = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L57)
-  The 32 graphic ASCII characters that are not letters or digits.
-- **Scalars** · [`export let is_ascii_control = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L63)
-  U+0000 through U+001F and U+007F.
-- **Scalars** · [`export let to_ascii_upper = func(scalar: uint32) -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L66)
-  a through z become A through Z; every other value is returned as is.
-- **Scalars** · [`export let to_ascii_lower = func(scalar: uint32) -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L70)
-  A through Z become a through z; every other value is returned as is.
-- **Scalars** · [`export let digit_value = func(scalar: uint32, radix: int) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L76)
-  The digit's value in the radix, letters in either case, or -1 when the scalar is not a digit of the radix. A radix outside 2 through 36 traps with "invalid argument: radix outside 2 through 36".
-- **Scalars** · [`export let from_digit = func(value: int, radix: int) -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L92)
-  The lowercase digit for a value from 0 through radix - 1. A radix outside 2 through 36 traps as in digit_value; a value outside the radix traps with "invalid argument: digit out of range".
+- **Scalars** · [`export let is_valid = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L14)
+  At most 0x10FFFF and outside the surrogates 0xD800 through 0xDFFF. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let utf8_length = func(scalar: uint32) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L20)
+  The number of UTF-8 bytes that encode the scalar value, 1 through 4. Traps with "invalid argument: not a Unicode scalar value" for a surrogate or a value above 0x10FFFF. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let is_ascii = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L38)
+  Tests whether a value is below U+0080. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let is_ascii_digit = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L42)
+  0 through 9. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let is_ascii_hex_digit = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L46)
+  0 through 9, A through F, and a through f. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let is_ascii_alphabetic = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L51)
+  Tests whether the value is an ASCII letter. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let is_ascii_alphanumeric = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L56)
+  Tests whether the value is an ASCII letter or decimal digit. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let is_ascii_uppercase = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L61)
+  Tests whether the value is in the ASCII uppercase letter range. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let is_ascii_lowercase = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L65)
+  Tests whether the value is in the ASCII lowercase letter range. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let is_ascii_whitespace = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L70)
+  Space, tab, LF, vertical tab, form feed, and CR: the set that Strings.trim removes and that the Regex class \s matches. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let is_ascii_punctuation = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L75)
+  The 32 graphic ASCII characters that are not letters or digits. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let is_ascii_control = func(scalar: uint32) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L82)
+  U+0000 through U+001F and U+007F. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let to_ascii_upper = func(scalar: uint32) -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L86)
+  a through z become A through Z; every other value is returned as is. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let to_ascii_lower = func(scalar: uint32) -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L91)
+  A through Z become a through z; every other value is returned as is. Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let digit_value = func(scalar: uint32, radix: int) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L99)
+  The digit's value in the radix, letters in either case, or -1 when the scalar is not a digit of the radix. A radix outside 2 through 36 traps with "invalid argument: radix outside 2 through 36". Tagged `#Pure`, `#ThreadSafe`.
+- **Scalars** · [`export let from_digit = func(value: int, radix: int) -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/text/scalars.nra#L115)
+  The lowercase digit for a value from 0 through radix - 1. A radix outside 2 through 36 traps as in digit_value; a value outside the radix traps with "invalid argument: digit out of range". Tagged `#Pure`, `#ThreadSafe`.
 <!-- END SOURCE API -->
 
 ## Detailed contracts
 
-The following sections preserve the relevant descriptions and later implementation decisions from the standard-library design. Later implementation decisions qualify earlier plan text. The source and current [language status](Status) identify shipped behavior.
+The following sections are taken from the [standard library specification](Stdlib-Design) and the module's source comments. The source and the [language status](Status) identify shipped behavior.
 
 ### 8.3 `Scalars`
 
-**Decision: there is no `char` type.** A code point is a `uint32` holding a Unicode scalar value. The first plan made `char` a language blocker so that a character would print as itself; `StringBuilder.append_scalar` and `Strings.from_scalars` do that explicitly, and the library needs no new primitive type or literal form.
+**There is no `char` type.** A code point is a `uint32` holding a Unicode scalar value. `StringBuilder.append_scalar` and `Strings.from_scalars` print a code point as its character explicitly.
 
-`Scalars` is a module of functions on `uint32` that work today: `is_valid` (at most 0x10FFFF and not a surrogate), `utf8_length` (1 through 4), `is_ascii`, `is_ascii_digit`, `is_ascii_hex_digit`, `is_ascii_alphabetic`, `is_ascii_alphanumeric`, `is_ascii_uppercase`, `is_ascii_lowercase`, `is_ascii_whitespace`, `is_ascii_punctuation`, `is_ascii_control`, `to_ascii_upper`, `to_ascii_lower`, `digit_value(scalar, radix: int) → int` (-1 when it is not a digit of the radix), and `from_digit(value: int, radix: int) → uint32` (lowercase; traps when out of range). Each is a range comparison; none uses a table. The constant `Replacement` is 0xFFFD.
+`Scalars` is a module of functions on `uint32`: `is_valid` (at most 0x10FFFF and not a surrogate), `utf8_length` (1 through 4), `is_ascii`, `is_ascii_digit`, `is_ascii_hex_digit`, `is_ascii_alphabetic`, `is_ascii_alphanumeric`, `is_ascii_uppercase`, `is_ascii_lowercase`, `is_ascii_whitespace`, `is_ascii_punctuation`, `is_ascii_control`, `to_ascii_upper`, `to_ascii_lower`, `digit_value(scalar, radix: int) → int` (-1 when it is not a digit of the radix), and `from_digit(value: int, radix: int) → uint32` (lowercase; traps when out of range). Each is a range comparison; none uses a table. The constant `Replacement` is 0xFFFD.
 
 ### 18.4 Text
 

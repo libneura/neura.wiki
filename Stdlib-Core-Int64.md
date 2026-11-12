@@ -1,6 +1,6 @@
 # `Std.Core.Int64`
 
-[Standard library index](Stdlib) · [Shared contracts and implementation decisions](Stdlib-Design) · [Language status](Status)
+[Standard library index](Stdlib) · [Standard library specification](Stdlib-Design) · [Language status](Status)
 
 Import this module as `Std.Core.Int64`. Its [source](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra) defines the shipped declarations. The [declaration reference](#exported-declarations) lists its exported members and links each declaration to its source.
 
@@ -8,7 +8,7 @@ Import this module as `Std.Core.Int64`. Its [source](https://github.com/Kayyo321
 
 - [Exported declarations for `Std.Core.Int64`](#exported-declarations)
 - [Failure, equality, ordering, iteration, and resource contracts](Stdlib-Design#5-core-contracts)
-- [Implementation decisions and verification limits](Stdlib-Design#18-implementation-decisions)
+- [Behavior details and verification limits](Stdlib-Design#18-behavior-details)
 
 ## Exported declarations
 
@@ -17,74 +17,91 @@ These declarations are extracted from the module source. Notes reproduce adjacen
 <!-- BEGIN SOURCE API -->
 The following public declarations are taken from the module source; each links to its definition. Notes reproduce adjacent source comments where present. Inherited members are documented on their declaring types. Consult the contracts and source for behavior, preconditions, and failures that are not stated here.
 
-- **Int64** · [`export const Min: int64 = -9223372036854775808`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L11)
-- **Int64** · [`export const Max: int64 = 9223372036854775807`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L12)
-- **Int64** · [`export const Bits: int = 64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L13)
-- **Int64** · [`export let abs = func(v: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L16)
-  Traps (reason 1) for Min, from the negation.
-- **Int64** · [`export let sign = func(v: int64) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L18)
-- **Int64** · [`export let min = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L28)
-- **Int64** · [`export let max = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L30)
-- **Int64** · [`export let clamp = func(v: int64, low: int64, high: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L33)
-  Traps with "invalid argument: low exceeds high".
-- **Int64** · [`export let compare = func(a: int64, b: int64) -> Ordering`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L47)
-  The natural order; usable as a comparator.
-- **Int64** · [`export let pow = func(base: int64, exponent: int) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L61)
-  Square-and-multiply with checked multiplication (an overflow traps with reason 1). The factor is squared only while exponent bits remain, so each intermediate divides the result. A negative exponent traps; pow(0, 0) is 1.
-- **Int64** · [`export let gcd = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L83)
-  Euclid's algorithm in the negative range, where every magnitude fits. gcd(0, 0) is 0. Traps (reason 1) when the result, 2^(Bits - 1), does not fit.
-- **Int64** · [`export let checked_add = func(a: int64, b: int64) -> Optional<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L102)
-  None where the operator would trap. Each test runs before the operation, so nothing overflows.
-- **Int64** · [`export let checked_sub = func(a: int64, b: int64) -> Optional<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L109)
-- **Int64** · [`export let checked_mul = func(a: int64, b: int64) -> Optional<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L116)
-- **Int64** · [`export let checked_div = func(a: int64, b: int64) -> Optional<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L124)
-  None for a zero divisor and for Min / -1.
-- **Int64** · [`export let checked_rem = func(a: int64, b: int64) -> Optional<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L132)
-  None for a zero divisor. Min % -1 is 0, as for the operator.
-- **Int64** · [`export let wrapping_add = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L141)
-  The result modulo 2^Bits: the operation runs on the unsigned pattern and converts back (section 7.2).
-- **Int64** · [`export let wrapping_sub = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L144)
-- **Int64** · [`export let wrapping_mul = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L147)
-- **Int64** · [`export let wrapping_neg = func(a: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L151)
-  Min wraps to itself.
-- **Int64** · [`export let saturating_add = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L155)
-  Clamp to Min or Max instead of overflowing.
-- **Int64** · [`export let saturating_sub = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L165)
-- **Int64** · [`export let saturating_mul = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L175)
-- **Int64** · [`export let floor_div = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L190)
-  The quotient rounded toward negative infinity. A zero divisor and Min / -1 trap (reason 1) in the division. The remainder is recovered by multiplication, which cannot overflow because |quotient * b| <= |a|; a multiplication circuit is several times smaller than a second divider.
-- **Int64** · [`export let floor_mod = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L202)
-  The remainder with the divisor's sign. A zero divisor traps (reason 1). Computed from the quotient, so floor_div and floor_mod share one divider circuit. A divisor of -1 always leaves 0 (Min / -1 would trap, while Min % -1 is 0).
-- **Int64** · [`export let count_ones = func(v: int64) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L214)
-  Bit counts and rotations over the two's complement pattern.
-- **Int64** · [`export let leading_zeros = func(v: int64) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L216)
-- **Int64** · [`export let trailing_zeros = func(v: int64) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L218)
-- **Int64** · [`export let rotate_left = func(v: int64, n: int) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L220)
-- **Int64** · [`export let rotate_right = func(v: int64, n: int) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L223)
-- **Int64** · [`export let to_unsigned = func(v: int64) -> uint64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L227)
-  The same-width unsigned type with the same bit pattern (section 7.2).
-- **Int64** · [`export let to_signed = func(v: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L237)
-  The identity: every integer module has both conversions.
-- **Int64** · [`export let hash = func(v: int64) -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L241)
-  Section 5.2: the two's complement pattern as a uint32; the 64-bit types fold the high half into the low half.
-- **Int64** · [`export let to_string = func(v: int64) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L244)
-  Decimal, with `-` for negative values (section 5.2).
-- **Int64** · [`export let to_string_radix = func(v: int64, radix: int) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L248)
-  Lowercase digits. The digits are produced in the negative range, so Min needs no negation. A radix outside 2 through 36 traps.
-- **Int64** · [`export let format = func(v: int64, radix: int, min_width: int, pad: string) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L272)
-  to_string_radix, left-padded with copies of `pad` to `min_width` characters, sign included. A `0` pad goes after the sign. `pad` must be one scalar value.
-- **Int64** · [`export let parse = func(text: string) -> Result<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L275)
-- **Int64** · [`export let parse_radix = func(text: string, radix: int) -> Result<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L283)
-  An optional `+` or `-`, then one or more digits of the radix in either case. Syntax errors are reported first (Empty, UnexpectedEnd at the end, InvalidCharacter at the offending byte); a well-formed value outside the type fails with OutOfRange at offset 0. The digits accumulate in the negative range, so Min parses without overflow. A radix outside 2 through 36 traps.
+- **Int64** · [`export const Min: int64 = -9223372036854775808`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L17)
+  The smallest value representable by this integer type.
+- **Int64** · [`export const Max: int64 = 9223372036854775807`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L19)
+  The largest value representable by this integer type.
+- **Int64** · [`export const Bits: int = 64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L21)
+  The number of bits in the integer representation.
+- **Int64** · [`export let abs = func(v: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L25)
+  Traps (reason 1) for Min, from the negation. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let sign = func(v: int64) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L29)
+  Returns minus one, zero, or one according to the sign of the value. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let min = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L41)
+  Returns the smaller of the two operands. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let max = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L45)
+  Returns the larger of the two operands. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let clamp = func(v: int64, low: int64, high: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L49)
+  Traps with "invalid argument: low exceeds high". Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let compare = func(a: int64, b: int64) -> Ordering`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L64)
+  The natural order; usable as a comparator. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let pow = func(base: int64, exponent: int) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L79)
+  Square-and-multiply with checked multiplication (an overflow traps with reason 1). The factor is squared only while exponent bits remain, so each intermediate divides the result. A negative exponent traps; pow(0, 0) is 1. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let gcd = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L101)
+  Euclid's algorithm in the negative range, where every magnitude fits. gcd(0, 0) is 0. Traps (reason 1) when the result, 2^(Bits - 1), does not fit. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let checked_add = func(a: int64, b: int64) -> Optional<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L120)
+  None where the operator would trap. Each test runs before the operation, so nothing overflows. Tagged `#NoDiscard`, `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let checked_sub = func(a: int64, b: int64) -> Optional<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L129)
+  Returns the difference in Some, or None when it falls outside the type's range. Tagged `#NoDiscard`, `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let checked_mul = func(a: int64, b: int64) -> Optional<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L138)
+  Returns the product in Some, or None when it falls outside the type's range. Tagged `#NoDiscard`, `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let checked_div = func(a: int64, b: int64) -> Optional<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L147)
+  None for a zero divisor and for Min / -1. Tagged `#NoDiscard`, `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let checked_rem = func(a: int64, b: int64) -> Optional<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L156)
+  None for a zero divisor. Min % -1 is 0, as for the operator. Tagged `#NoDiscard`, `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let wrapping_add = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L166)
+  The result modulo 2^Bits: the operation runs on the unsigned pattern and converts back (section 7.2). Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let wrapping_sub = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L171)
+  Subtracts modulo two raised to the type's bit width. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let wrapping_mul = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L176)
+  Multiplies modulo two raised to the type's bit width. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let wrapping_neg = func(a: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L181)
+  Min wraps to itself. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let saturating_add = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L186)
+  Clamp to Min or Max instead of overflowing. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let saturating_sub = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L198)
+  Subtracts and clamps an out-of-range result to the nearest representable bound. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let saturating_mul = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L210)
+  Multiplies and clamps an out-of-range result to the nearest representable bound. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let floor_div = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L226)
+  The quotient rounded toward negative infinity. A zero divisor and Min / -1 trap (reason 1) in the division. The remainder is recovered by multiplication, which cannot overflow because |quotient * b| <= |a|; a multiplication circuit is several times smaller than a second divider. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let floor_mod = func(a: int64, b: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L239)
+  The remainder with the divisor's sign. A zero divisor traps (reason 1). Computed from the quotient, so floor_div and floor_mod share one divider circuit. A divisor of -1 always leaves 0 (Min / -1 would trap, while Min % -1 is 0). Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let count_ones = func(v: int64) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L252)
+  Bit counts and rotations over the two's complement pattern. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let leading_zeros = func(v: int64) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L256)
+  Counts zero bits from the most significant end. Zero returns the full bit width. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let trailing_zeros = func(v: int64) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L260)
+  Counts zero bits from the least significant end. Zero returns the full bit width. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let rotate_left = func(v: int64, n: int) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L264)
+  Rotates the bits left, reducing the distance modulo the bit width. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let rotate_right = func(v: int64, n: int) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L269)
+  Rotates the bits right, reducing the distance modulo the bit width. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let to_unsigned = func(v: int64) -> uint64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L274)
+  The same-width unsigned type with the same bit pattern (section 7.2). Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let to_signed = func(v: int64) -> int64`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L285)
+  The identity: every integer module has both conversions. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let hash = func(v: int64) -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L290)
+  Section 5.2: the two's complement pattern as a uint32; the 64-bit types fold the high half into the low half. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let to_string = func(v: int64) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L294)
+  Decimal, with `-` for negative values (section 5.2). Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let to_string_radix = func(v: int64, radix: int) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L299)
+  Lowercase digits, with `-` for a negative value. A radix outside 2 through 36 traps. The neura.integer.format_i64 kernel writes the digits. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let format = func(v: int64, radix: int, min_width: int, pad: string) -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L305)
+  to_string_radix, left-padded with copies of `pad` to `min_width` characters, sign included. A `0` pad goes after the sign. `pad` must be one scalar value. Tagged `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let parse = func(text: string) -> Result<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L311)
+  Parses a base-10 integer, returning an error for invalid text or a value outside the type's range. Tagged `#NoDiscard`, `#Pure`, `#ThreadSafe`.
+- **Int64** · [`export let parse_radix = func(text: string, radix: int) -> Result<int64>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/core/int64.nra#L321)
+  An optional `+` or `-`, then one or more digits of the radix in either case. Syntax errors are reported first (Empty, UnexpectedEnd at the end, InvalidCharacter at the offending byte); a well-formed value outside the type fails with OutOfRange at offset 0. A radix outside 2 through 36 traps. The neura.integer.parse_i64 kernel parses the text. Tagged `#NoDiscard`, `#Pure`, `#ThreadSafe`.
 <!-- END SOURCE API -->
 
 ## Detailed contracts
 
-The following sections preserve the relevant descriptions and later implementation decisions from the standard-library design. Later implementation decisions qualify earlier plan text. The source and current [language status](Status) identify shipped behavior.
+The following sections are taken from the [standard library specification](Stdlib-Design) and the module's source comments. The source and the [language status](Status) identify shipped behavior.
 
 ### 7.2 Arithmetic without wrapping intrinsics
 
-The first plan asked for wrapping arithmetic and sign reinterpretation as intrinsics. The language's checked operators, shifts that discard high bits, and masks are enough. Each recipe below says why no intermediate value leaves its type. The `uint32` and `uint64` multiplication recipes were probed in both build modes.
+The language has no wrapping arithmetic or sign reinterpretation. The checked operators, shifts that discard high bits, and masks are enough. Each recipe below says why no intermediate value leaves its type. The `uint32` and `uint64` multiplication recipes are tested in both build modes.
 
 | Operation | Recipe | Why it fits |
 | --- | --- | --- |
@@ -102,4 +119,4 @@ The first plan asked for wrapping arithmetic and sign reinterpretation as intrin
 
 Signed wrapping operations convert to the unsigned pattern, operate, and convert back.
 
-**What the recipes do not cover.** A float's bit pattern (N1). Everything else that the first plan routed through intrinsics is on this table: hashing uses the 32-bit rows, `Random` and `Sha256` use the `uint64` and `uint32` rows, `BitSet` uses plain masks and shifts on `uint32`, and `BigInteger` uses the limb row.
+**What the recipes do not cover.** A float's bit pattern (N1). Everything else is on this table: hashing uses the 32-bit rows, `Random` and `Sha256` use the `uint64` and `uint32` rows, `BitSet` uses plain masks and shifts on `uint32`, and `BigInteger` uses the limb row.

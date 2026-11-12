@@ -1,6 +1,6 @@
 # `Std.Collections.LinkedList`
 
-[Standard library index](Stdlib) · [Shared contracts and implementation decisions](Stdlib-Design) · [Language status](Status)
+[Standard library index](Stdlib) · [Standard library specification](Stdlib-Design) · [Language status](Status)
 
 Import this module as `Std.Collections.LinkedList`. Its [source](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra) defines the shipped declarations. The [declaration reference](#exported-declarations) lists its exported members and links each declaration to its source.
 
@@ -8,7 +8,7 @@ Import this module as `Std.Collections.LinkedList`. Its [source](https://github.
 
 - [Exported declarations for `Std.Collections.LinkedList`](#exported-declarations)
 - [Failure, equality, ordering, iteration, and resource contracts](Stdlib-Design#5-core-contracts)
-- [Implementation decisions and verification limits](Stdlib-Design#18-implementation-decisions)
+- [Behavior details and verification limits](Stdlib-Design#18-behavior-details)
 
 ## Exported declarations
 
@@ -17,87 +17,103 @@ These declarations are extracted from the module source. Notes reproduce adjacen
 <!-- BEGIN SOURCE API -->
 The following public declarations are taken from the module source; each links to its definition. Notes reproduce adjacent source comments where present. Inherited members are documented on their declaring types. Consult the contracts and source for behavior, preconditions, and failures that are not stated here.
 
-- **LinkedList** · [`export let LinkedList = class<T> implements MutableList<T>, Deque<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L27)
-- **LinkedList.LinkedList** · [`export let size = func -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L111)
-- **LinkedList.LinkedList** · [`export let is_empty = func -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L113)
-- **LinkedList.LinkedList** · [`export let get = func(index: int) -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L117)
+- **LinkedList** · [`export let LinkedList = class<T> implements MutableList<T>, Deque<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L35)
+  A doubly linked list that also supports queue and deque operations. Tagged `#NotThreadSafe`.
+- **LinkedList.LinkedList** · [`export let size = func -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L125)
+  Returns the number of elements.
+- **LinkedList.LinkedList** · [`export let is_empty = func -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L128)
+  Returns true when there are no elements.
+- **LinkedList.LinkedList** · [`export let get = func(index: int) -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L132)
   Traps with "invalid argument: index out of range" for an index outside 0 through size() - 1.
-- **LinkedList.LinkedList** · [`export let set = func(index: int, value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L120)
-  Not structural.
-- **LinkedList.LinkedList** · [`export let first = func -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L124)
-- **LinkedList.LinkedList** · [`export let last = func -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L131)
-- **LinkedList.LinkedList** · [`export let first_or_none = func -> optional.Optional<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L138)
-- **LinkedList.LinkedList** · [`export let last_or_none = func -> optional.Optional<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L145)
-- **LinkedList.LinkedList** · [`export let peek = func -> optional.Optional<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L153)
-  The first element, or None when empty.
-- **LinkedList.LinkedList** · [`export let add = func(value: T) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L156)
-  Appends; always true.
-- **LinkedList.LinkedList** · [`export let add_last = func(value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L161)
-- **LinkedList.LinkedList** · [`export let enqueue = func(value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L166)
-  add_last.
-- **LinkedList.LinkedList** · [`export let add_first = func(value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L170)
-- **LinkedList.LinkedList** · [`export let add_at = func(index: int, value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L176)
-  Inserts before `index`; an index equal to the size appends. Traps with "invalid argument: index out of range" otherwise.
-- **LinkedList.LinkedList** · [`export let add_all = func(values: T[list])`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L186)
+- **LinkedList.LinkedList** · [`export let set = func(index: int, value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L136)
+  Replaces the element at `index` without invalidating iterators. An invalid index traps with `invalid argument: index out of range`.
+- **LinkedList.LinkedList** · [`export let first = func -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L141)
+  Returns the first element. Traps with `no such element` when empty.
+- **LinkedList.LinkedList** · [`export let last = func -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L149)
+  Returns the last element. Traps with `no such element` when empty.
+- **LinkedList.LinkedList** · [`export let first_or_none = func -> optional.Optional<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L158)
+  Returns the first element as `Some`, or `None` when empty. Tagged `#NoDiscard`.
+- **LinkedList.LinkedList** · [`export let last_or_none = func -> optional.Optional<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L167)
+  Returns the last element as `Some`, or `None` when empty. Tagged `#NoDiscard`.
+- **LinkedList.LinkedList** · [`export let peek = func -> optional.Optional<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L176)
+  The first element, or None when empty. Tagged `#NoDiscard`.
+- **LinkedList.LinkedList** · [`export let add = func(value: T) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L179)
+  Appends `value` and returns true.
+- **LinkedList.LinkedList** · [`export let add_last = func(value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L185)
+  Appends `value` at the back.
+- **LinkedList.LinkedList** · [`export let enqueue = func(value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L190)
+  Appends `value` at the back.
+- **LinkedList.LinkedList** · [`export let add_first = func(value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L195)
+  Inserts `value` at the front.
+- **LinkedList.LinkedList** · [`export let add_at = func(index: int, value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L201)
+  Inserts before `index` or appends if the index equals the size. Traps with "invalid argument: index out of range" otherwise.
+- **LinkedList.LinkedList** · [`export let add_all = func(values: T[list])`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L211)
   Appends each element in order, reading by position up to the starting length.
-- **LinkedList.LinkedList** · [`export let remove_at = func(index: int) -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L195)
-- **LinkedList.LinkedList** · [`export let remove_first = func -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L198)
-  Traps with "no such element" when empty.
-- **LinkedList.LinkedList** · [`export let remove_last = func -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L205)
-- **LinkedList.LinkedList** · [`export let dequeue = func -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L213)
-  remove_first.
-- **LinkedList.LinkedList** · [`export let try_dequeue = func -> optional.Optional<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L215)
-- **LinkedList.LinkedList** · [`export let swap = func(i: int, j: int)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L223)
-  Exchanges two values. Not structural.
-- **LinkedList.LinkedList** · [`export let reverse = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L232)
-  Reverses the values in place. Not structural.
-- **LinkedList.LinkedList** · [`export let fill = func(value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L247)
-  Not structural.
-- **LinkedList.LinkedList** · [`export let truncate = func(size: int)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L258)
+- **LinkedList.LinkedList** · [`export let remove_at = func(index: int) -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L221)
+  Unlinks and returns the element at `index`. Traps with `invalid argument: index out of range` for an invalid index.
+- **LinkedList.LinkedList** · [`export let remove_first = func -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L224)
+  Removes and returns the first element. Traps with `no such element` when empty.
+- **LinkedList.LinkedList** · [`export let remove_last = func -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L232)
+  Removes and returns the last element. Traps with `no such element` when empty.
+- **LinkedList.LinkedList** · [`export let dequeue = func -> T`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L240)
+  Removes and returns the first element. Traps with `no such element` when empty.
+- **LinkedList.LinkedList** · [`export let try_dequeue = func -> optional.Optional<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L243)
+  Removes the first element and returns it as `Some`, or returns `None` when empty.
+- **LinkedList.LinkedList** · [`export let swap = func(i: int, j: int)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L252)
+  Exchanges the values in two nodes without invalidating iterators. An invalid index traps with `invalid argument: index out of range`.
+- **LinkedList.LinkedList** · [`export let reverse = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L261)
+  Reverses the element order in place without invalidating iterators.
+- **LinkedList.LinkedList** · [`export let fill = func(value: T)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L276)
+  Replaces each element with `value` without invalidating iterators.
+- **LinkedList.LinkedList** · [`export let truncate = func(size: int)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L287)
   Removes elements from the end until `size` remain. Traps with "invalid argument: negative size" or "invalid argument: size above current size".
-- **LinkedList.LinkedList** · [`export let clear = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L272)
+- **LinkedList.LinkedList** · [`export let clear = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L301)
   Clears every node's links, so iterators that still hold a node keep nothing else reachable.
-- **LinkedList.LinkedList** · [`export let slice = func(start: int, end: int) -> LinkedList<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L289)
+- **LinkedList.LinkedList** · [`export let slice = func(start: int, end: int) -> LinkedList<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L318)
   A new LinkedList with the elements from `start` inclusive to `end` exclusive. Traps with "invalid argument: range" unless 0 <= start <= end <= size().
-- **LinkedList.LinkedList** · [`export let to_list = func -> T[list]`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L308)
+- **LinkedList.LinkedList** · [`export let to_list = func -> T[list]`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L337)
   A new built-in list in order.
-- **LinkedList.LinkedList** · [`export let iterator = func -> iterators.Iterator<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L319)
-  First to last; fail-fast.
-- **LinkedList.LinkedList** · [`export let sequence = func -> sequences.Sequence<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L323)
+- **LinkedList.LinkedList** · [`export let iterator = func -> iterators.Iterator<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L348)
+  Returns a fail-fast iterator from the first node to the last.
+- **LinkedList.LinkedList** · [`export let sequence = func -> sequences.Sequence<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L352)
   A lazy pipeline over this list's fail-fast iterator (Stdlib.md section 9.12): a structural change while it runs traps.
-- **LinkedList.LinkedList** · [`export let for_each = func(action: func(T) -> void)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L326)
-  In order. The action must not change the list structurally.
-- **LinkedList.LinkedList** · [`export let remove_if = func(drop: func(T) -> bool) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L340)
-  Calls `drop` once per element in order and unlinks the matches. Returns how many were removed.
-- **LinkedList.LinkedList** · [`export let retain_if = func(keep: func(T) -> bool) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L342)
-- **LinkedList.LinkedList** · [`export let index_where = func(test: func(T) -> bool) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L365)
-  The first index whose element passes, or -1.
-- **LinkedList.LinkedList** · [`export let sort = func(c: func(T, T) -> ordering.Ordering)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L385)
-  Stable. Sorts a copy with Sorting.sort and writes the values back into the same nodes, which is not structural.
-- **LinkedList.LinkedList** · [`export let binary_search = func(value: T, c: func(T, T) -> ordering.Ordering) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L406)
-  Sorting.binary_search over a copy of the elements, which must be sorted by c.
-- **LinkedList.LinkedList** · [`export let contains = func(value: T) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L418)
-  By equals, with `value` as the receiver.
-- **LinkedList.LinkedList** · [`export let index_of = func(value: T) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L420)
-- **LinkedList.LinkedList** · [`export let last_index_of = func(value: T) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L433)
-- **LinkedList.LinkedList** · [`export let remove = func(value: T) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L447)
+- **LinkedList.LinkedList** · [`export let for_each = func(action: func(T) -> void)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L356)
+  Calls `action` in list order. The action leaves the list structure unchanged.
+- **LinkedList.LinkedList** · [`export let remove_if = func(drop: func(T) -> bool) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L371)
+  Calls `drop` once per element in list order and unlinks the matches. The predicate leaves the list structure unchanged. The number of removed elements.
+- **LinkedList.LinkedList** · [`export let retain_if = func(keep: func(T) -> bool) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L376)
+  Removes elements rejected by `keep` and returns the removal count. Calls the predicate once per element in list order. The predicate leaves the list structure unchanged.
+- **LinkedList.LinkedList** · [`export let index_where = func(test: func(T) -> bool) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L402)
+  Returns the first index accepted by `test`, or -1 if no element matches. The predicate leaves the list structure unchanged.
+- **LinkedList.LinkedList** · [`export let sort = func(c: func(T, T) -> ordering.Ordering)`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L422)
+  Stably sorts a copy of the values and writes them back into the existing nodes. The comparator defines a total order and leaves the list structure unchanged.
+- **LinkedList.LinkedList** · [`export let binary_search = func(value: T, c: func(T, T) -> ordering.Ordering) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L443)
+  Searches a copy and returns the first comparator-equal index, or `-insertion_point - 1` when absent. The list is already sorted by `c`, which leaves the list structure unchanged.
+- **LinkedList.LinkedList** · [`export let contains = func(value: T) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L455)
+  Tests membership with `value.equals(element)`.
+- **LinkedList.LinkedList** · [`export let index_of = func(value: T) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L458)
+  Returns the lowest index where `value.equals(element)` is true, or -1 when absent.
+- **LinkedList.LinkedList** · [`export let last_index_of = func(value: T) -> int`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L472)
+  Returns the highest index where `value.equals(element)` is true, or -1 when absent.
+- **LinkedList.LinkedList** · [`export let remove = func(value: T) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L486)
   Removes the first element equal to `value`.
-- **LinkedList.LinkedList** · [`export let validate = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L461)
+- **LinkedList.LinkedList** · [`export let validate = func`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L500)
   Traps with "invalid state: ..." on a broken endpoint, reciprocal link, or count.
-- **LinkedList.LinkedList** · [`export let.override equals = func(other: class) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L489)
+- **LinkedList.LinkedList** · [`export let.override equals = func(other: class) -> bool`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L528)
   Another LinkedList with the same element type, size, and equal elements at each index.
-- **LinkedList.LinkedList** · [`export let.override hash_code = func -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L509)
-  The list formula of section 5.2.
-- **LinkedList.LinkedList** · [`export let.override to_string = func -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L521)
-  `[a, b, c]`; the list itself as a direct element prints "(this collection)".
-- **LinkedList** · [`export let create = func<T> -> LinkedList<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L567)
-- **LinkedList** · [`export let of = func<T>(items: T[list]) -> LinkedList<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L570)
+- **LinkedList.LinkedList** · [`export let.override hash_code = func -> uint32`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L548)
+  Folds the element hashes in list order from 1, multiplying by 31 before each addition with 32-bit wraparound.
+- **LinkedList.LinkedList** · [`export let.override to_string = func -> string`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L560)
+  Formats the list as `[a, b, c]`. The list prints "(this collection)" where its own text reaches it again.
+- **LinkedList** · [`export let create = func<T> -> LinkedList<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L611)
+  Creates an empty linked list.
+- **LinkedList** · [`export let of = func<T>(items: T[list]) -> LinkedList<T>`](https://github.com/Kayyo321/neura/blob/main/stdlib/std/collections/linked-list.nra#L614)
   Copies `items`.
 <!-- END SOURCE API -->
 
 ## Detailed contracts
 
-The following sections preserve the relevant descriptions and later implementation decisions from the standard-library design. Later implementation decisions qualify earlier plan text. The source and current [language status](Status) identify shipped behavior.
+The following sections are taken from the [standard library specification](Stdlib-Design) and the module's source comments. The source and the [language status](Status) identify shipped behavior.
 
 ### 5.7 Conformance summary
 
@@ -121,7 +137,7 @@ These are the intended source-module contracts. Compiler support for the operati
 
 This section fixes the member sets that the concrete classes and the interfaces in [section 9.10](Stdlib-Design#910-interfaces-and-read-only-views) share.
 
-The **Needs** column names the compiler facilities an implementation relies on.
+The **Needs** column names the compiler facilities of [section 3](Stdlib-Design#3-language-facilities) that a member uses.
 
 **List contract** (`ArrayList`, `LinkedList`)
 
@@ -208,10 +224,10 @@ It follows both the list and the deque contracts. Prefer `ArrayList` or `ArrayDe
 
 - **Modification counts.** `ArrayList` uses its backing list's `version`; `ArrayDeque`, `LinkedList`, `PriorityQueue`, `BitSet`, and `OrdinalMap` share a `Cell<uint64>` count with their iterators. A callback or comparator that changes the collection traps with `collection modified during iteration`, and `Sorting` checks the list's version after every comparator call, also when it sorts a built-in list directly.
 - **Construction.** `new ArrayList<T>(items)` adopts the list, as `wrap` does. `PriorityQueue`'s constructor takes the items and the comparator and heapifies a copy. `ArrayDeque`, `LinkedList`, and `BitSet` also have `create` and `of`.
-- **Self-containment.** Text prints `(this collection)` for a collection that directly contains itself, through a shared depth counter (`Std.Collections.Internal.TextDepth`); deeper cycles still end with the frame-limit fault.
+- **Self-containment.** Text prints `(this collection)` where a collection's own text reaches it again, directly or through other collections. Each collection keeps the flag for this in the instance, so text conversion reads no module state and is task-safe ([Concurrency](Concurrency#52-task-safe-calls)).
 - **LinkedList.** `sort` and `binary_search` work on a copy; `sort` and `reverse` move values between existing nodes, which is not a structural change; `clear` unlinks every node. Positional access outside the list traps with `invalid argument: index out of range`.
 - **ArrayList.add_all** reads the argument up to its starting length, so `add_all(items())` doubles the list instead of trapping.
-- **Equality direction.** Search members call `value.equals(element)` with the probe as the receiver.
+- **Equality direction.** Search members call `value.equals(element)` with the searched value as the receiver.
 - **OrdinalMap.** A key outside 0 through n - 1 is the language's bounds trap, also in `contains_key`; `equals` is false when the other map holds a key beyond this map's size; `compute` returns the callback's result.
 - **Trap details.** `negative size`, `size above current size`, `range`, `negative count`, `index out of range`, and `negative element` after `invalid argument: `; `invalid state: ` for a failed `validate()`.
 
